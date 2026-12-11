@@ -1,0 +1,5 @@
+set	regex	note
+WRITE	sdk\.(StateSetObject|StateDeleteObject|HiveTransfer|HiveWithdraw|HiveDraw|PendulumApplySwapFees)\(	contract state and asset moves
+ENTRY	sdk\.ContractCall\(	calls out to other contracts (re-entry into this flow)
+EXTERNAL	sdk\.(GetEnv|GetEnvKey|StateGetObject)\(	env and stored state read as input
+PANIC	sdk\.(Abort|Revert)\(	aborts (code-implied invariants)

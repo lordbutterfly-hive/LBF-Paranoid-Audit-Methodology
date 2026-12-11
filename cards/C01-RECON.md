@@ -1,0 +1,27 @@
+# C01 RECON: computed sets, static tools, prior art
+
+Goal: the machine lists the universe (files, write sites, entry points, id sites, panics, swallowed errors, status writes, external inputs) before any reading. Every later card is checked against these lists, so nothing I forget can fall out silently.
+Start and end: read this whole card; end line in `phase-log.md` (see C00).
+Batch: `compute` and `static` in one call; read hit sites in groups (`v2gate.sh $RD hits | v2gate.sh $RD ctx 4 -`); write `static-triage.tsv` in one write per group.
+
+## Steps
+1. `patterns.tsv` = `gates/patterns/<LANG>.tsv` + `reference/class-patterns/<TARGET_CLASS>.tsv` (header `set regex note`). You may ADD rows, never remove one. Add a row whenever this repo writes value, takes input or consumes an id through a primitive the patterns miss (an in-memory ledger append, a new op dispatch, a new dedup map). Sets: WRITE ENTRY ID PANIC SWALLOW STATUS EXTERNAL.
+2. `v2gate.sh $RD compute` -> `sets/*.tsv`, `sets/files.txt`, `sets/author-delta.txt` (files changed since the prior audit), `sets/fork-delta.txt` (files the fork changed against UPSTREAM_COMMIT), `sets/commit-funcs.tsv` (every commit since the prior audit x the value functions it changed, with its author: what a commit does, whatever its title says) and `sets/author-overlap.tsv` (value functions changed since the prior audit on code another author wrote). Look at the counts. A set of 0 or a missing kind of site = a missing pattern: add it, recompute. C03 must put a plan in every function of the last three lists.
+3. Static tools at TARGET_COMMIT on a clean tree: `v2gate.sh $RD static` -> `static/<tool>.txt`. The class's tools in `reference/static-required.tsv` must all be in STATIC_TOOLS (C00; leaving one out = owner escape `TOOL_SKIP <tool>`). A tool that is not installed: install it or owner escape `TOOL_MISSING <tool>`.
+4. `v2gate.sh $RD hits` lists every static hit in a value file, every vuln id, every race hit, every swallow site in a value file and every cgo package. Triage each in `static-triage.tsv` (`hit disposition`):
+   - `DISPATCH` = it may move or freeze value: it becomes a dispatch row in C04.
+   - `DUP_OF:<other hit>` = same root as another hit.
+   - `NOT_VALUE_PATH:<reason>` (8+ chars) = say why no value, consensus or key path is touched, and what the worst outcome would be if the value at that line were forged. "Not on a value path" without that worst case is a guess.
+   - `cgo:<package>` rows (native code in the node process): look up the module version against OSV / GitHub advisories and upstream release notes, and say whether outside data (peer, contract bytecode, GQL / dry-run input, RPC) reaches it inside a process that holds keys. Outside data reaching native code in a key-holding process = `DISPATCH` (HIGH architectural exposure; the Chainflip p2p-to-keyshare shape). Never "latent" for lack of a repro.
+5. Also, not computed by the gate: `replace` lines and archived or unmaintained modules in the manifest (`go.mod`, `package.json` + lockfile, `Cargo.toml`, `foundry.toml` / remappings); list them in `static-triage.tsv` with hit `dep:<module>`.
+6. `prior-art.tsv` (`pa_id source ref site status fix_commit`): every earlier finding on this repo.
+   - `source`: BUGFILE (ref `row:<n>` of BUG_FILE) | REPO_AUDIT (every audit report inside the repo tree, the gate lists them) | PRIOR_RUN | PUBLIC.
+   - `status`: FIXED (needs the real `fix_commit`) | OPEN | ACK.
+   - `site` = the file:line where that finding's function lives at TARGET_COMMIT, or `-`.
+   - Prior art is for C06 (fix vs mechanism) and C12 (dedup). With agents, never hand it to the Stage-1 council: Stage 1 is blind on purpose.
+7. `prior-art-search.tsv` (`locus query hits`): prior art hides outside the repo too. Search every locus and write the query and the hit count: ORG_REPOS (the org's other repos: audits, security, docs), BOUNTY_PAGE (the program page, its past reports and known issues), AUDITOR_INDEX (public finding indexes, e.g. Solodit), WEB (exploit and incident write-ups), OTHER. Every hit is a `prior-art.tsv` row (PUBLIC or REPO_AUDIT). Zero hits everywhere is a fact to record, not a reason to skip.
+8. Build provenance (when MAINNET_COMMIT is not NONE): what runs must be what we audit. Pull the deployed hashes per instance (binary, image digest, contract code hash, web bundle) with `v2gate.sh $RD prov <name> '<cmd>'`, and the hashes of a rebuild at MAINNET_COMMIT the same way (the rebuild command names that commit). `provenance.tsv` `artifact deployed rebuilt` (both `prov/<name>.tsv` with a `sha256` column). A deployed hash no rebuild matches becomes the static hit `prov:<artifact>:<sha>` and must be DISPATCH: the audited source is not what runs.
+
+## Gate `v2gate.sh $RD C01`
+Checks: default patterns kept; file list, each set, author-delta, fork-delta, commit-funcs and author-overlap equal to a fresh recomputation; provenance pulls untampered, the rebuild names MAINNET_COMMIT, drifted hashes dispatched; every prior-art locus searched; each static file was written by the tool at TARGET_COMMIT; every computed hit has a triage row with an allowed disposition; prior-art enums; BUGFILE refs exist in the bug file; every audit report in the repo is listed; every fix commit exists (no invented provenance); FIXED rows carry a fix commit; sites resolve to non-empty lines.
+Not checked: that a NOT_VALUE_PATH reason is true, that the cgo advisory check was done. These lines are printed in the final report counts; the owner can sample them.

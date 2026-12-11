@@ -1,0 +1,10 @@
+set	regex	note
+WRITE	\b(_mint|_burn|_transfer|safeTransfer|safeTransferFrom|transferFrom|_update)\(	token moves
+WRITE	\.(transfer|send)\(|\.call\{value	native sends
+WRITE	[A-Za-z_]+\[[^]]+\](\[[^]]+\])? *(\+=|-=|=) 	mapping writes
+ENTRY	function [A-Za-z0-9_]+\([^)]*\)[^{;]*(external|public)	external functions (one-line signatures)
+ID	[Nn]once|[Pp]rocessed\[|[Uu]sed\[|[Ee]xecuted\[|[Cc]laimed\[	replay sets
+PANIC	assert\(|should (not|never) happen|[Uu]nreachable|[Ii]nvariant	code-implied invariants
+SWALLOW	catch *(\([^)]*\))? *\{ *\}|\.call\{	swallowed failure or unchecked call
+STATUS	\b(status|state|phase) *= *[A-Z][A-Za-z0-9_]*\.[A-Z]	enum state writes
+EXTERNAL	\.(latestRoundData|getPrice|consult|getReserves|latestAnswer)\(|\b[I][A-Z][A-Za-z0-9]*\([^)]*\)\.[a-z][A-Za-z0-9]*\(	oracle reads and interface calls

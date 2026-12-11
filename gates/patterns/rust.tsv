@@ -1,0 +1,9 @@
+set	regex	note
+WRITE	\bcommit(_slice)?\(|io::commit	zkVM public outputs (what the proof claims)
+WRITE	\.(insert|push|extend|store|write_all|set_[a-z_]+)\(	state updates
+ENTRY	^\s*pub(\([a-z]+\))? +(async +)?fn +[a-z_][a-z0-9_]*|\bfn +main\(|entrypoint!	public functions and program entry
+ID	[Nn]once|\bslot\b|[Pp]eriod|sync_committee|committee_hash|header_hash|block_hash|chain_id|genesis	light-client binding ids
+PANIC	\b(panic|unreachable|assert|assert_eq|assert_ne|debug_assert)!\(|\.expect\(	code-implied invariants (in a zkVM guest these are the constraints)
+SWALLOW	let +_ *=|\.ok\(\) *;|\.unwrap_or(_default|_else)?\(|if let Err\(_\) *=	swallowed failure
+STATUS	\b[A-Z][A-Za-z]*(Status|State)::[A-Z][A-Za-z]*	enum states
+EXTERNAL	io::read|read_vec\(|std::env::var|env::var\(|reqwest|serde_json::from_|bincode::deserialize|\.get_[a-z_]+\(	guest inputs, env, network, decoding

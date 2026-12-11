@@ -1,0 +1,14 @@
+source_id	license	mech
+git:solodit-content:reports/CODESPECT/2026-01-05-Canopy.md#h-01-airdrop-feature-blocked-due-to-missing-airdrop-gas-rese	LINK_ONLY	E3.1
+git:solodit-content:reports/CODESPECT/2026-01-05-Canopy.md#h-02-incorrect-assignment-of-total-verified-deposits-in-sele	LINK_ONLY	E3.10
+git:solodit-content:reports/CODESPECT/2026-01-05-Canopy.md#h-03-insufficient-tokenaccount-validation-in-the-deposit-ins	LINK_ONLY	MECH.1
+git:solodit-content:reports/CODESPECT/2026-01-05-Canopy.md#h-04-the-final-amount-calculation-is-incorrect	LINK_ONLY	MECH.2
+git:solodit-content:reports/CODESPECT/2026-02-04-Dutch Protocol.md#h-01-contribution-oversubscription-will-cause-calimreward-ca	LINK_ONLY	MECH.2
+git:solodit-content:reports/CODESPECT/2026-02-04-Dutch Protocol.md#h-02-contributions-not-reset-after-purchase-allows-infinite-	LINK_ONLY	E8.12
+git:solodit-content:reports/CODESPECT/2026-02-04-Dutch Protocol.md#h-03-dos-in-createvestingstreams-due-to-unbounded-loop	LINK_ONLY	M.110
+git:solodit-content:reports/CODESPECT/2026-02-04-Dutch Protocol.md#h-04-incorrect-specifieddelta-returned	LINK_ONLY	MECH.3
+git:solodit-content:reports/CODESPECT/2026-02-04-Dutch Protocol.md#h-05-inverted-sign-convention-for-amountspecified-breaks-swa	LINK_ONLY	MECH.3
+git:solodit-content:reports/CODESPECT/2026-02-04-Dutch Protocol.md#h-06-tax-fee-revenue-may-be-lost-due-to-uniswap-v4-trading	LINK_ONLY	MECH.4
+git:solodit-content:reports/CODESPECT/2026-02-04-Dutch Protocol.md#h-07-settlewitheth-function-call-will-revert-because-of-eth-	LINK_ONLY	M.110
+git:solodit-content:reports/CODESPECT/2026-02-06-Aegis.md#h-01-first-redeemer-takes-all-unclaimed-lp-fees-when-collect	LINK_ONLY	MECH.5
+git:solodit-content:reports/CODESPECT/2026-07-03-Swell.md#h-01-deposit-front-run-of-an-aged-key-captures-32-eth-to-an-	LINK_ONLY	MECH.6

@@ -1,0 +1,395 @@
+child	parent	title
+E1.0	E1	Universal Conservation-Law Derivation (Generator — Run FIRST for Any Protocol)
+E1.1	E1	AMM Conservation Harness (x·y=k + fee accounting)
+E1.2	E1	Lending Protocol Solvency + Health Factor Harness
+E1.3	E1	Vault / ERC-4626 Share-Asset Conservation Harness
+E1.4	E1	Staking / Reward Distribution Harness (Ghost Index Pattern)
+E1.5	E1	Bridge / Cross-Chain Conservation Harness (Locked = Minted)
+E1.6	E1	Ghost Variable Architecture for Multi-Contract Systems
+E1.7	E1	Halmos Symbolic Stateful Testing (Impossible-Input Completeness)
+E1.8	E1	Call Summary / Coverage Verification (Ensure Fuzzer Is Actually Hitting the Bug Surface)
+E1.9	E1	Medusa vs Foundry: When to Use Which (and How to Win with Medusa)
+E1.10	E1	Echidna Property Classes for DeFi (Beyond Simple Assertions)
+E1.11	E1	Perp-DEX Solvency + Funding Conservation Harness
+E1.12	E1	Stablecoin / CDP Peg + Debt-Ceiling + Auction Harness
+E1.13	E1	Concentrated-Liquidity (Uniswap v3 / v4 Hook) Tick + Fee-Growth Harness
+E1.14	E1	LST / LRT Rebase + Withdrawal-Queue + Slashing Harness
+E2.0	E2	Per-Protocol Business-Rule Enumeration (GENERATOR — run this first)
+E2.1	E2	EIP/ERC Spec Line-by-Line Compliance Diff
+E2.2	E2	Whitepaper Formula vs. Implementation Algebraic Verification
+E2.3	E2	NatSpec / Comment Unit and Scale Mismatch
+E2.4	E2	Post-Audit Change Invariant Regression (The Euler Pattern)
+E2.5	E2	Voluntarily-Insolvent Self-Trigger: Adversarial Sequence Model
+E2.6	E2	Cross-Module Collateral-Debt-Supply Triad Invariant
+E2.7	E2	Bypassable Cap / Limit via Alternative Entry Path
+E2.8	E2	README / Sherlock-Style Invariant Harvesting
+E2.9	E2	Doc-Source Harvesting: Prior-Audit Known-Issues, Official Docs Site, Test-Suite-as-Spec
+E3.1	E3	Universal Co-Update Completeness Sweep (Dynamic Dependent Update Omission — #1 class at 47
+E3.2	E3	Permission / Approval Revocation Omission After Transfer
+E3.3	E3	CEI Order Violation: commandId / Nonce Set After External Call
+E3.4	E3	Missing Operation-Type Field in Shared Signed Struct (Cross-Function Signature Replay)
+E3.5	E3	Missing Processed-Set / Double-Mint via Reentrancy in Callback
+E3.6	E3	Re-initialization Using Stale Storage / Missing Struct Reset
+E3.7	E3	Two Related Timestamps with Inconsistent Semantics (Aave CAPO Pattern)
+E3.8	E3	Health Check Before New Debt Write (Pre-State Validation on Stale State)
+E3.9	E3	Multi-Context / Dual-StateDB Overwrite (Cross-EVM-Environment State Clobber)
+E3.10	E3	Incorrect Logic Update (ILU — the 34.48% class)
+E4.1	E4	Σ-Conservation (totalAssets = Σ deposits − Σ withdrawals)
+E4.2	E4	Reward Index Drift (rewardPerToken × balance ≠ earned)
+E4.3	E4	Gauge Kill / Pause Without Active-Count Decrement → Over-Emission
+E4.4	E4	Ghost Collateral (Failed-Deposit State Inconsistency → Phantom Borrow)
+E4.5	E4	Rounding-Direction Audit → Systemic Drain or Permanently Locked Funds
+E4.6	E4	Silent-Failure → Stale Accounting (Return Value Ignored)
+E4.7	E4	Fee Accounting Conservation (Protocol Fees + User Receipts = Gross Input)
+E4.8	E4	Reward Emission Drift (totalEmitted vs totalClaimable vs totalClaimed Triad)
+E4.9	E4	Loss-Socialization / First-Redeemer-Advantage
+E4.10	E4	Streaming / Vesting Conservation (deposited == streamed + withdrawable + remaining)
+E5.1	E5	Staleness floor missing (the basic staleness check that still gets skipped)
+E5.2	E5	Staleness SELECTION: attacker chooses the most favorable price within the freshness window
+E5.3	E5	Pyth confidence interval not validated (wide uncertainty accepted as price)
+E5.4	E5	Pyth expo mishandling: negative exponent not applied, price treated as raw integer
+E5.5	E5	Chainlink minAnswer/maxAnswer circuit breaker: oracle reports floor/ceiling during crash
+E5.6	E5	L2 sequencer uptime feed missing: stale Chainlink prices on Arbitrum/Optimism/Base during 
+E5.7	E5	Single-pool spot price used as oracle: flash-loan manipulation
+E5.8	E5	TWAP window too short: manipulation cost affordable within block budget
+E5.9	E5	Cross-pool / routing manipulation: attacker manipulates an upstream pool to corrupt a mult
+E5.10	E5	Decimals mismatch across feeds: combining 8-decimal and 18-decimal feeds without normaliza
+E5.11	E5	Fallback oracle divergence: attacker steers protocol to weaker fallback and exploits it
+E5.12	E5	Heartbeat mismatch: identical staleness check applied to feeds with different update frequ
+E5.13	E5	Vault/LST rate-provider oracle: share-exchange-rate read as price (donation- and inflation
+E5.14	E5	Hardcoded peg / stablecoin depeg assumption: asset treated as exactly $1 with no feed or n
+E5.15	E5	Naive LP-token pricing: `(r0·p0 + r1·p1) / totalSupply` manipulable via reserves
+E5.16	E5	UMA Optimistic Oracle: result read before settlement or without dispute-status check
+E5.17	E5	Tellor / dispute-based push oracle: submit-favorable-value-then-exit-before-dispute
+E5.18	E5	Cross-chain price relay: bridged/mirrored feed staleness and source-manipulation
+E5.19	E5	Oracle-update OEV front-run: backrun the Chainlink heartbeat-update tx to extract value at
+E5.20a	E5	Chronicle Protocol whitelist revert (DoS on non-authed caller)
+E5.20b	E5	Switchboard (EVM) pull oracle: staleness not validated on returned value
+E5.20c	E5	DIA / Band Protocol string-key mismatch: wrong key returns zero price silently
+E5.20d	E5	Chainlink `answeredInRound` completeness check missing
+E5.20e	E5	Chainlink negative-answer wrap-around: `int256 → uint256` cast without sign guard
+E5.21	E5	Committee / medianizer oracle: single-signer skew, stale OSM window, governance-controlled
+E5.22	E5	NFT floor-price oracle: thin-market wash-trading, Chainlink NFT feed staleness, and floor-
+E5.23	E5	Chainlink Data Streams (verifier-report pull model): report freshness, fee-token, and veri
+E6.1	E6	Delegatecall-to-Arbitrary-Address → Slot-0 Takeover
+E6.2	E6	Multicall `msg.sender` Laundering via Self-Delegatecall
+E6.3	E6	`tx.origin` Auth Bypass via Phishing / Interposed Contract
+E6.4	E6	Token-Hook Callback into Privileged Function (ERC-777 / ERC-1155 / Flash-Loan Callback)
+E6.5	E6	ecrecover Zero-Address / Signature-Malleability Auth Bypass
+E6.6	E6	Role Granted by Flawed Logic (Not a Missing Modifier)
+E6.7	E6	EIP-7702 Delegation Bypass (Post-Pectra, May 2025)
+E6.8	E6	Diamond / Facet Call Injection via Unguarded `callTo`
+E6.9	E6	AccessControl Role-Admin Graph Misconfig
+E6.10	E6	EIP-1271 Contract-Signature Auth Bypass
+E6.11	E6	Flash-Loan Governance Propose-and-Execute (Beanstalk Class)
+E7.1	E7	Wrong Guard Constant (Wrong-Shift-Threshold Pattern — Cetus class)
+E7.2	E7	Asymmetric Rounding Direction (Up vs Down) Across Paired Operations
+E7.3	E7	Impossible-Value Param Test (Dead-Code Protection Parameter)
+E7.4	E7	Cumulative Rounding Attack via Batched Atomic Operations
+E7.5	E7	Fixed-Point Precision Scale Mismatch (1e18 vs 1e27 vs 1e8 confusion)
+E7.6	E7	Rounding Inversion in Debt vs Collateral Accounting (Protocol Loses on Both Sides)
+E7.7	E7	Wrong Constant in Tick / Price Range Bound Check (Uniswap V3 fork pattern)
+E7.8	E7	Protection Parameter Range Not Validated Against Protocol State (Sanity-Floor Bypass)
+E7.9	E7	Division-Before-Multiplication / Operation-Ordering Precision Loss
+E7.10	E7	Signed-Integer Rounding Asymmetry (Perps / PnL / Funding Rate)
+E7.11	E7	General Wrong Magic Constant (BPS / Decimals / Time-Unit / ChainId — beyond shift+tick)
+E7.12	E7	Reward-Accrual Rounding (rewardPerToken Truncation — Synthetix StakingRewards class)
+E8.1	E8	Interest Index Corruption via Empty-Market First-Depositor Attack
+E8.2	E8	Accrual-Toggle Erasure (Interest Stops Accumulating Silently)
+E8.3	E8	Bad-Debt Socialization Race (Withdraw Before Socialization Trigger)
+E8.4	E8	Self-Liquidation P&L Extraction via Seize Rounding Toward Liquidator
+E8.5	E8	Debt-Cap and Rate-Limiter Bypass via Multi-Market / Multi-Asset Splitting
+E8.6	E8	IR Model Division-by-Zero at Zero-Liquidity State
+E8.7	E8	Capital-Constraint Reality Gate (Flash Loan Assumption Fails on Chain X)
+E8.8	E8	Seize-Amount Rounding via Dual-Oracle Price Path (Discrepancy Extraction)
+E8.9	E8	Missing accrueInterest() Before State Read (Stale-Index Borrow / Liquidate)
+E8.10	E8	Close-Factor / Max-Liquidation Bypass (Liquidate >50% in One Block)
+E8.11	E8	Dust / Min-Debt Unprofitable-to-Liquidate → Permanent Bad Debt
+E8.12	E8	Reward (COMP-Style) Double-Claim / Accrual Drift
+E8.13	E8	E-Mode Category Assignment via Permissionless Listing Path / Isolation-Mode Cap (AAVE V3 F
+E8.14	E8	Utilization-Spike IR Griefing (Borrow-to-Spike / Donate-to-Crush)
+E9.1	E9	Uninitialized UUPS/Transparent Implementation Contract
+E9.2	E9	Re-Initialization via Upgrade (initialized Flag Reset)
+E9.3	E9	Init Front-Run: Deploy-and-Initialize Not Atomic
+E9.4	E9	Proxy/Logic Storage Slot Collision (Admin Slot 0)
+E9.5	E9	Upgrade Storage-Layout Mismatch (Variable Inserted Mid-List)
+E9.6	E9	Pause → Unpause Window: State Mutated While Paused
+E9.7	E9	Same-Block Migration Window (CREATE2 Deploy + Exploit in One tx)
+E9.8	E9	Deploy-vs-Source Version Gap (Deployed Bytecode ≠ Audited Source)
+E9.9	E9	Timelock Upgrade Execution Window (Front-Run After Delay)
+E9.10	E9	Proxy Admin Key / Upgrade Authority Mismatch Across Chains
+E9.11	E9	Unprotected `_authorizeUpgrade` / `upgradeToAndCall` on the Live UUPS Proxy
+E9.12	E9	Beacon Proxy / `UpgradeableBeacon` Mass-Upgrade Takeover
+E9.13	E9	Transparent-Proxy Function-Selector Clash
+E9.14	E9	Parent-Initializer-Not-Called (Multi-Inheritance Init Chain) + Immutables in Proxy Context
+E9.15	E9	Unprotected / Mis-Gated `diamondCut` (EIP-2535 Facet-Add Takeover)
+E10.1	E10	Flash-loan capital removal of economic constraints (single-block TWAP / spot-price mismatc
+E10.2	E10	Read-only reentrancy at seam with external pricing contract
+E10.3	E10	Trusted-forwarder / meta-transaction caller impersonation at contract seam
+E10.4	E10	ERC-4626 donation-attack share-price inflation at seam with lending market
+E10.5	E10	Uniswap v4 hook / callback flow-gap (mid-swap state inconsistency)
+E10.6	E10	Euler-style donateToReserves / missing checkLiquidity at seam of mint+donate+self-liquidat
+E10.7	E10	Same-asset as both oracle source and collateral (circular pricing, self-referential oracle
+E10.8	E10	Cross-protocol reward token reentrancy at seam (Penpie / Convex pattern)
+E10.9	E10	Unauthenticated swap / flash callback (`msg.sender != pool`)
+E10.10	E10	ERC-4337 paymaster / bundler economic seam
+E10.11	E10	Cross-domain (non-bridge) message-sender spoof
+E10.12	E10	LST / restaking dependency composition
+E10.13	E10	Router / periphery residual-funds + standing-approval sweep
+E10.14	E10	Intent / solver settlement seam
+E10.15	E10	Hook-to-hook composition (v4 multi-hook interaction)
+E11.1	E11	Chainlink price returning 0 or negative without revert (minAnswer floor bypass)
+E11.2	E11	L2 sequencer downtime: Chainlink stale price + forced liquidation window
+E11.3	E11	ERC-20 token blacklist / transfer revert mid-transaction breaking protocol state
+E11.4	E11	Fee-on-transfer / rebasing token accounting desync (protocol assumes 1:1 transfer)
+E11.5	E11	Pyth price confidence interval / exponent sign exploit
+E11.6	E11	Non-monotonic L2 block.timestamp / L1 reorg invalidating time-locked state
+E11.7	E11	Reverting token in a lending path causes stuck collateral / bad-debt griefing
+E11.8	E11	Bridge/oracle guardian-set rotation timing gap (Wormhole / LayerZero DVN rotation)
+E11.9	E11	Pull-oracle signed-payload replay (RedStone/Pyth-pull)
+E11.10	E11	Dependency-emitted decimals/expo mismatch (dep ≠ assumed)
+E11.11	E11	Double-entrypoint token dependency
+E11.12	E11	Returndata-bomb / gas-griefing from an external call
+E12.1	E12	Curve LP `get_virtual_price` read-only reentrancy consumed by lending oracle
+E12.2	E12	Cross-function reentrancy: inconsistent `nonReentrant` coverage (Penpie pattern)
+E12.3	E12	ERC-777 `tokensToSend` / `tokensReceived` hook reentrancy in ERC-4626 vaults
+E12.4	E12	ERC-1155 batch-callback reentrancy in Pendle-style yield-token staking
+E12.5	E12	ERC-721 `onERC721Received` reentrancy: multi-path re-entry in NFT lending and flash-loan p
+E12.6	E12	CosmWasm IBC-hook / SubMsg reply reentrancy (Cosmos ecosystem)
+E12.7	E12	Cross-protocol read-only reentrancy: protocol B reads stale `totalAssets()` from ERC-4626 
+E12.8	E12	Flash-liquidation re-entry: borrow-capacity exploited during mid-liquidation debt-clearanc
+E13.1	E13	Zero-root / default-value trusted Merkle root accepted as valid proof (Nomad pattern)
+E13.2	E13	Merkle proof under-validation: incomplete path check / wrong library (BNB pattern)
+E13.3	E13	Deprecated signature verification function in guardian/validator set (Wormhole pattern)
+E13.4	E13	Missing nonce / double-execute: same message processed twice on destination
+E13.5	E13	Missing chain-ID in message: cross-chain replay to steal bridged funds
+E13.6	E13	Validator-set threshold manipulation: unauthorized guardian set update
+E13.7	E13	Premature finality assumption: message accepted before source-chain block is final (reorg 
+E13.8	E13	EIP-712 domain confusion: missing chainId / verifyingContract allows cross-chain replay
+E13.9	E13	EIP-1271 isValidSignature replay: sibling smart-account cross-replay (Alchemy/Permit2 2023
+E13.10	E13	Intent/solver bridge: solver paid without valid fill, repayment-race, and parameter-mismat
+E13.11	E13	Generic messaging layer config: LayerZero trusted-remote unset / DVN misconfiguration / CC
+E13.12	E13	L2-native messenger: xDomainMessageSender spoof and Arbitrum retryable-ticket aliasing
+E13.13	E13	ZK light-client state-proof bridge: malformed MPT proof accepted, wrong slot, or proof rep
+E14.1	E14	Fee-on-transfer: received amount ≠ sent amount → silent under-accounting
+E14.2	E14	Rebasing token: balance changes without transfer events → share math drift / insolvency
+E14.3	E14	Missing return value / return-false-no-revert: silent transfer failure
+E14.4	E14	Token blacklist / admin-pause: liquidation DoS → bad debt accumulation
+E14.5a	E14	Flash-mintable collateral: permissionless supply inflation via ERC-3156 (PAYABLE)
+E14.5b	E14	Owner/insider-mintable collateral: privileged supply inflation
+E14.6	E14	Non-standard decimals: extreme rounding or arithmetic overflow
+E14.7	E14	ERC-777 `tokensToSend` hook in staking reward-distribution paths (distinct from E12.3 vaul
+E14.8	E14	Permit front-running, DAI-vs-2612 shape mismatch, and cross-chain message-triggered approv
+E14.9	E14	Token with arbitrary transfer callbacks to third parties (CryptoPunks-wrapper / KYC tokens
+E14.10	E14	Double / multiple entry-point token: `sweepToken` drains protocol via secondary address (C
+E14.11	E14	Reverts-on-zero-value-transfer: reward loop DoS bricking distribution
+E14.12	E14	Upgradeable token code: post-integration semantic change (USDC / TUSD proxy upgrade)
+E14.13	E14	Dynamic / toggleable fee: fee-state at integration ≠ fee-state at runtime
+E15.0	E15	Chain-synthesis DAG search over the FULL dismissed set (THE method)
+E15.1	E15	Dismissed "informational" accounting edge case chains into insolvency
+E15.2	E15	Access control LOW + oracle LOW chains into arbitrary price manipulation HIGH
+E15.3	E15	Timestamp drift INFO + staleness MEDIUM chains into liquidation evasion during black swan
+E15.4	E15	Euler-class "missing health check" INFO + "self-liquidation is allowed" LOW chains into dr
+E15.5	E15	Dismissed "griefing" DOS + state-transition LOW chains into fund locking for all users
+E15.6	E15	NFT / position ID collision LOW + accounting LOW chains into stealing another user's posit
+E15.7	E15	"Informational" missing event + state-sync LOW across upgradeable proxy chains into post-u
+E15.8	E15	≥3-node chain template (the pair-limit fix)
+E15.9	E15	Governance fast-path chain (Beanstalk class)
+E15.10	E15	Cross-domain timing chain
+E16a.1	E16a	as-contract authority escalation (Charisma attack pattern)
+E16a.2	E16a	tx-sender phishing / NFT marketplace drain
+E16a.3	E16a	unwrap-panic reachability → DoS / forced-abort
+E16a.4	E16a	burn-block-height vs block-height time manipulation
+E16a.5	E16a	fold-over-caller-list: per-item tx-sender trust during batch
+E16a.6	E16a	default-to-u0 fail-open on missing map entry
+E16a.7	E16a	fold-over-collateral-list with no dedup → collateral inflation (Zest $1M)
+E16a.8	E16a	ft-transfer? missing caller auth guard
+E16b.1	E16b	Object ownership check missing (Sui)
+E16b.2	E16b	Untyped receipt / hot-potato: phantom-T omission in flash loans
+E16b.3	E16b	ConstructorRef leakage → hidden clawback post-transfer
+E16b.4	E16b	Dangerous ability assignment: copy on assets / drop on debt
+E16b.5	E16b	Missing `#[init]` / reinitializer guard → state reset
+E16b.6	E16b	Mutable reference handoff to untrusted code
+E16b.7	E16b	Silent shift/overflow truncation in math libs (Cetus $223M)
+E16b.8	E16b	`public(package) entry` visibility-bypass + unstake-not-bounded-by-balance
+E16c.1	E16c	Instance storage unbounded growth DoS
+E16c.2	E16c	require_auth() on caller-supplied parameter, not stored admin
+E16c.3	E16c	TTL/expiry as a (broken) nonce / replay boundary
+E16c.4	E16c	Storage-durability / TTL-expiry misuse (Temporary vs Persistent vs Instance)
+E16c.5	E16c	Custom-account `__check_auth` bypass
+E16c.6	E16c	SAC clawback / `auth_required` asset-trait composition
+E16c.7	E16c	Off-chain-signed-action replay (contract-verified signatures, not host auth)
+E16c.8	E16c	Rust `overflow-checks` off / reachable `panic` (Soroban release profile)
+E16d.1	E16d	Race condition on one-time rewards/bonuses (HTTP/2 single-packet)
+E16d.2	E16d	Negative/fractional quantity order manipulation
+E16d.3	E16d	IDOR on order/withdrawal records across accounts
+E16d.4	E16d	SSRF to cloud metadata / internal trading API
+E16d.5	E16d	SQL injection on trading/withdrawal/search endpoints
+E16d.6	E16d	RCE / command injection (upload, report-gen, webhook templating)
+E16d.7	E16d	Auth / session / JWT bypass
+E16d.8	E16d	2FA bypass
+E16d.9	E16d	Withdrawal-address-whitelist bypass
+E16d.10	E16d	API-key scope / permission escalation
+E16d.11	E16d	Stored & reflected XSS on wallet-linked domains
+E16d.12	E16d	Deposit-accounting / confirmation manipulation
+E16e.1	E16e	Trusted field overwritten by decode (sweep INJECT). Untrusted JSON/BSON/tinyjson decoded i
+E16e.2	E16e	Auth check on two payload values (INJECT). An auth check whose two operands both come from
+E16e.3	E16e	Mixed-op unit leaks a side effect (COMBO). One Hive tx = several ops; a later op of anothe
+E16e.4	E16e	Rule on one construction site, not its sibling (SIBLING). Options/allowlist built for the 
+E16e.5	E16e	Dry run ≠ execution (DRYRUN). The simulate path builds a different context than execution 
+E16e.6	E16e	Hive L1 limits vs what the contract needs (BOUNDS). 8 KiB custom_json, 5 custom_json per b
+E16e.7	E16e	Output / ledger / block size (BOUNDS). Block object 4 MiB, ledger record, contract output 
+E16e.8	E16e	Local read error flips a gate (ERRORS). One node's Mongo/RPC error turns "refuse" into "al
+E16e.9	E16e	Replay / not-found = skip / stubbed writer (MOCKS). Reindex or replay where a missing look
+E16e.10	E16e	Purged or historical data reused (E3/E9). Guards cover only "current" sets.
+E16e.11	E16e	Version gate on the wrong height. Gate keyed to a producer-chosen height instead of the tr
+E16e.12	E16e	Build drift (BUILD). go.mod `go`/`toolchain`, tinygo, Docker base, CI tags change the depl
+E16e.13	E16e	Go encoding traps. `string(uint8)` is a rune, `append([]T(nil), s...)` turns `[]` into nil
+E16e.14	E16e	One shared bucket starves a protected flow (BOUNDS). A node-wide limiter or budget shared 
+E16e.15	E16e	recover() that cannot reach the panic (NATIVE/ERRORS). A recover in the caller does not co
+E16e.16	E16e	All-or-nothing L1 batch with an unchecked refusal reason (COMBO). Hive applies a multi-op 
+E16e.17	E16e	Count bound with no fairness (BOUNDS). A batch/queue capped in size, served oldest-first, 
+E16e.18	E16e	A balance that backs a capacity moves without the capacity (CO-UPDATE). A per-account allo
+E16e.19	E16e	Node-local state kept longer than its restart rebuild window (REPLAY). A cache rebuilt on 
+E16e.20	E16e	A resume that skips the close of the unit it stopped in (REPLAY). A node checkpoints insid
+E17.1	E17	Solodit pattern-hunt: solo-finder filter → map → port
+E17.2	E17	Fork-parent diff: changes that break security assumptions
+E17.3	E17	Competitor security-commit walk (goal transfer, not code transfer)
+E17.4	E17	Cyfrin audit checklist systematic sweep (370 items, focus Defi+Integrations)
+E17.5	E17	Known-issue pre-check + novelty framing to beat rejection (KIA)
+E17.6	E17	Cross-chain pattern transfer: same function, different chain
+E17.7	E17	Detect-before-dup: fresh listing + first-mover window
+E18a.1	E18a	Identifiable-abort / anonymous-grief / share-leak-on-abort
+E18a.2	E18a	Rogue-key / missing proof-of-possession
+E18a.3	E18a	Nonce / k / binding-factor reuse or bias
+E18a.4	E18a	MtA / Paillier / range-proof soundness
+E18a.5	E18a	DKG / VSS degree, commitment & identity-share checks
+E18a.6	E18a	Ks-subset integrity for the ACTIVE signer set + dup-pubkey quorum inflation
+E18a.7	E18a	Transcript / session / chain-id domain separation
+E18b.1	E18b	Under-constrained / compute-not-constrain
+E18b.2	E18b	Public-input / output binding completeness (⊇ E13.13; run together on ZK bridges)
+E18b.3	E18b	Proof malleability / replay / vkey pinning
+E18b.4	E18b	Trusted-setup / parameters / curve-point validation
+E18b.5	E18b	Field range / boolean constraint / signal-before-constraint
+M.7	MB	method bank #7: Structural comparison vs reference protocol
+M.18	MB	method bank #18: Protection params trace
+M.21	MB	method bank #21: Untested functions (line-by-line)
+M.24	MB	method bank #24: Crypto: TSS threshold formal
+M.26	MB	method bank #26: Crypto: Entropy + key lifecycle
+M.27	MB	method bank #27: Crypto: Side channels + transcripts
+M.29	MB	method bank #29: Economic: Multi-period game theory
+M.30	MB	method bank #30: Economic: Liquidity + cascade Python sim
+M.31	MB	method bank #31: Economic: Griefing cost curves
+M.36	MB	method bank #36: Runtime: Devnet + chaos
+M.37	MB	method bank #37: Runtime: Mempool + replay timing
+M.38	MB	method bank #38: Runtime: Validator desync under load
+M.39	MB	method bank #39: Runtime: Fault injection
+M.40	MB	method bank #40: Runtime: SSH pentest of live node
+M.41	MB	method bank #41: Fuzz: Parsers (custom_json, tx, multisig, settlement)
+M.42	MB	method bank #42: Fuzz: Binary decoders (CBOR, RLP, BLS, CID)
+M.43	MB	method bank #43: Fuzz: WASM contract inputs
+M.43b	MB	method bank #43b: Long-running fuzz campaign
+M.52	MB	method bank #52: Testnet exploit broadcast
+M.54	MB	method bank #54: SSH pentest of validator node
+M.55	MB	method bank #55: Deployed-WASM vs source diff
+M.57	MB	method bank #57: WASM contract bytecode audit
+M.58	MB	method bank #58: Hardware / HSM / key-mgmt audit
+M.59	MB	method bank #59: Upgrade-path / migration audit
+M.60	MB	method bank #60: Documentation / runbook audit
+M.62	MB	method bank #62: TLA+ spec + TLC model checker
+M.63	MB	method bank #63: SMT-based invariant proofs (Z3 / CVC5)
+M.64	MB	method bank #64: Property-based testing (rapid / gopter)
+M.67	MB	method bank #67: Echidna-style differential fuzz
+M.68	MB	method bank #68: Symbolic execution (Manticore / KLEE-equivalent)
+M.71	MB	method bank #71: Live on-chain STATE enumeration (not just source)
+M.73	MB	method bank #73: Economic / game-theory / MEV (code-as-designed)
+M.76	MB	method bank #76: Off-chain / infrastructure surface
+M.87	MB	method bank #87: CL-1 `as-contract` authority trace
+M.88	MB	method bank #88: CL-2 tx-sender vs contract-caller authz
+M.89	MB	method bank #89: CL-3 raw uint subtraction underflow
+M.90	MB	method bank #90: CL-4 unwrap-panic / panic-trap reachability
+M.91	MB	method bank #91: CL-5 `.relative-contract-reference` deployment trap
+M.92	MB	method bank #92: CL-6 trait-arg validation gate
+M.93	MB	method bank #93: CL-7 stacks-block-time manipulation
+M.94	MB	method bank #94: CL-8 fold-over-caller-list semantics
+M.95	MB	method bank #95: CL-9 check-then-act / missing post-conditions
+M.96	MB	method bank #96: CL-10 `default-to u0` fail-OPEN
+M.97	MB	method bank #97: MM-1 self-liquidation P&L + seize rounding-direction
+M.98	MB	method bank #98: MM-2 interest-index integrity + accrual-toggle erasure
+M.99	MB	method bank #99: MM-3 oracle confidence/staleness/sign/expo matrix
+M.100	MB	method bank #100: MM-4 rate-limiter / debt-cap bypass
+M.101	MB	method bank #101: MM-5 first-depositor / ERC-4626 inflation variant
+M.102	MB	method bank #102: MM-6 bad-debt socialization gaming
+M.103	MB	method bank #103: MM-7 SIP-010 / non-standard collateral quirks
+M.104	MB	method bank #104: MM-8 IR / utilization denominator div-by-zero
+M.105	MB	method bank #105: MM-9 capital-constraint reality gate
+M.106	MB	method bank #106: Read-only reentrancy (view returns stale mid-tx state to an external consumer)
+M.107	MB	method bank #107: Hook/callback reentrancy (onReceived, ERC677/777, fee-on-transfer hooks)
+M.108	MB	method bank #108: ERC-4626 / vault inflation & exchange-rate manip (cascading liq of third parties)
+M.109	MB	method bank #109: Precision/rounding-direction + GUARD-CONSTANT correctness (re-derive every guard's literal
+M.110	MB	method bank #110: Contract-level DoS (unbounded loop, block-gas-limit, push-payment-revert, gas-griefing)
+M.111	MB	method bank #111: Arbitrary external call / unchecked-call-return + delegatecall-to-untrusted
+M.112	MB	method bank #112: Uninitialized / re-init / initializer front-run
+M.113	MB	method bank #113: Proxy storage-collision & selector-clash (distinct from #59 migration)
+M.114	MB	method bank #114: Oracle freshness/staleness/sequencer-uptime (systematic checklist)
+M.115	MB	method bank #115: Input/parameter validation as a DEDICATED agent
+M.116	MB	method bank #116: Reward/emission/accounting manipulation (distinct from oracle)
+M.117	MB	method bank #117: Malicious/non-standard-token composition (systematic per token-path)
+M.118	MB	method bank #118: TOD / sandwich / slippage / commit-reveal absence
+M.119	MB	method bank #119: Weak randomness / predictable RNG
+M.120	MB	method bank #120: Intent / solver / liquidity-exhaustion (emerging 2025-26)
+M.121	MB	method bank #121: Cross-chain message replay / nonce-table / chain-id reuse (message variant; cf #28 TSS-rep
+M.122	MB	method bank #122: Key management + signing infrastructure
+M.123	MB	method bank #123: Bridge-specific checklist
+M.124	MB	method bank #124: Formal verification (promoted from Tier 14)
+M.125	MB	method bank #125: OWASP SC Top 10 priority weighting
+M.126	MB	method bank #126: ERC-4626 specific audit
+M.127	MB	method bank #127: BLAMELESS-FAULT CASCADE (failure-state-seeded)
+M.128	MB	method bank #128: STATEFUL FAILURE-PATH EXECUTION (partial / interleaved / reverted runtime states)
+M.129	MB	method bank #129: TRACE-MINED INVARIANT INFERENCE (the ASan-blind-spot closer)
+M.130	MB	method bank #130: METAMORPHIC RELATION TESTING (the oracle-problem closer)
+INC.8	INC	THORChain: stale TSS library leaks the vault key
+INC.6	INC	Coldcard: weak entropy switched on by config
+INC.4a	INC	Kelp, EVM side: one verifier reading poisoned data
+INC.3a	INC	Liquid, BTC side: unbacked balance drains the reserve
+INC.23	INC	Bybit: A signer approves bytes built by software they did not verify
+INC.5	INC	Drift: A signature collected now can be used much later
+INC.44	INC	UXLINK: One authority can replace the authority set in one step
+INC.28	INC	Zoth: Admin key replaces logic
+INC.2	INC	Bitget: Something other than agreed chain state creates a signing request the committee 
+INC.4b	INC	Kelp: A lying L1 API provider feeds a fake transfer or operation that a node acts 
+INC.26	INC	Flow: A contract duplicates or forges an asset through host calls (type confusion, led
+INC.10	INC	Resolv: A value-creating action gated only by a key (no proof) and uncapped
+INC.32	INC	SwissBorg: A payout's amount, fee or recipient comes from unproven third-party data
+INC.3b	INC	Liquid: EVM side of the unbacked-balance drain
+INC.46	INC	AWS DNS race: An older plan lands after a newer one and wins
+INC.49	INC	Polymarket/UMA: A price or outcome decided by whoever has the most weight
+INC.20	INC	Coinbase outage: A dependency fails silently (stale or empty answer, no error) and the node acts 
+INC.13	INC	Saga: A flaw inherited from upstream code the project forked or pinned
+INC.25	INC	Cetus: A math helper's overflow check is wrong
+INC.47	INC	Google Cloud: One input with blank, missing or huge fields crashes every node at once
+INC.45	INC	Cloudflare: Data that grows passes a fixed limit and the node fails
+INC.48	INC	Prysm: Old-but-valid messages force expensive recomputation on every node
+INC.1	INC	Binance: Something on a node is reachable that should not be
+INC.9	INC	AFX: Many witness keys behind one provider or account (one compromise = many keys)
+INC.42	INC	BigONE: Code on witness nodes changes without review
+INC.22	INC	MS365: Compound failure: some witnesses down plus a load spike
+INC.21	INC	Chase release: A bad release cannot be rolled back after the floor rises
+INC.30	INC	Shibarium: Borrowed or short-term stake reaches 1/3 (halt) or 2/3 (sign)
+INC.15	INC	BonkDAO: A low-turnout vote passes something
+INC.27	INC	Infini: Someone who left still holds an authority
+INC.7-11-43	INC	Humanity, Step, WOO X: Several keys of one quorum on one person or device; keys on everyday laptops
+INC.39-40	INC	Coinbase insider, C&M/PIX: A person with access sells it, or a contractor reaches a money path
+INC.31-14	INC	Garden, IoTeX: A bot or bridge key leaks: what can it do?
+INC.41	INC	CoinDCX: Operational hot wallets hold too much
+INC.12-38	INC	Arkea, Salesloft: A third party (provider, SaaS, OAuth app) can reach a money path or a release
+INC.29	INC	ZKsync airdrop: Old or unused contracts still hold funds or admin powers
+INC.19-37-35	INC	Jscrambler, Nx, Shai-Hulud: Dev machines leak secrets (AI tool configs, tokens, keys)
+INC.33	INC	Trust Wallet: A publish credential pushes code to users or nodes with no review
+INC.17-36	INC	IronWorm/Megalodon, tj-actions: CI workflows leak secrets or run untrusted code
+INC.34-16-18	INC	chalk/debug, dYdX packages, TrapDoor: Build pulls a fresh malicious version; or what is published differs from the sourc
+INC.50	INC	CPIMP: A stranger calls init between deploy and the owner's init
+INC.24	INC	Upbit: The project's own signatures leak the key (repeated or related nonces)
+INC.F5.6	INC	Relayer key (Garden shape): What a stolen registered-relayer key does
+INC.51	INC	Trusted sender carried to the next op: A correct authority check trusts a value an outsider can produce
+INC.52	INC	Client paying where one outside answer says: A client pays where one outside answer says

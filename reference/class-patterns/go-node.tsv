@@ -1,0 +1,4 @@
+set	regex	note
+ENTRY	cj\.Id == "[a-z0-9_]+\.|case "[a-z0-9_]+\.	chain op dispatch (custom_json style ops)
+WRITE	\.(AppendLedger|AppendOplog|IngestOplog|ExecuteOplog|IndexActions)\(	ledger writers (balances, oplog, actions)
+ID	\.(TxId|TxID|Nonce)\b *(==|!=)	tx id / nonce compares

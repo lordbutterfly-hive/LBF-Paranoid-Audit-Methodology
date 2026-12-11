@@ -1,0 +1,1 @@
+fix|bug|secur|vuln|exploit|attack|cve|audit|patch|overflow|underflow|replay|drain|halt|panic|dos|race|reentr|double|nonce|sig|auth|steal|loss|insolv|stuck|freeze|frozen

@@ -1,0 +1,27 @@
+# runs/<run_id>.run : one per dispatched run (card C05). Keys used by the gate:
+lane=TEST
+# TEST | FUZZ | DEVNET | LIVE_READ | MANUAL_TRACE
+workdir=
+# a clone at TARGET_COMMIT (LIVE_READ: at MAINNET_COMMIT)
+cmd=
+# go: go test -count=1 -run '^Name$' -v ./pkg/...   sol: forge test --mt Name -vv   ts: npx vitest run --reporter=tap-flat -t Name   rust: cargo test Name -- --exact
+test_file=
+test_dest=
+test_name=
+# letters, digits, underscore only
+calls=
+# ;-list of the real functions the test must call (never redeclare)
+mutant_diff=
+# a diff that breaks the guard: the test must FAIL with it
+control_cmd=
+control_test=
+# legit-flow control (needed when the main test FAILS, and for HOLDS on GUARD / IDSRC / CALLER rows)
+twin_diff=
+# guard restored / fix applied (C12 GUARD-TESTED)
+fuzz_reason=
+# FUZZ logs also print V2-FUZZ-MIN=<n> and V2-FUZZ-EXECS=<n> (at least FUZZ_EXECS)
+# ACCOUNTING cells: lane FUZZ only, and the log also prints V2-FUZZ-SEQ=<calls per sequence> (at least 2)
+trace_file=
+why=
+# MANUAL_TRACE only: NO_HARNESS | NEEDS_DEVNET | NEEDS_LIVE_STATE | NEEDS_L1_BROADCAST | ORACLE_NOT_WRITTEN
+next_run=

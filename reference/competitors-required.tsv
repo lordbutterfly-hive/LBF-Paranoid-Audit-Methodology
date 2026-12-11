@@ -1,0 +1,6 @@
+class	competitors
+go-node	thorchain chainflip go-ethereum wormhole tss-lib
+go-contract	thorchain chainflip go-ethereum wormhole
+evm-sol	thorchain chainflip wormhole
+web	-
+zk-rust	sp1-helios

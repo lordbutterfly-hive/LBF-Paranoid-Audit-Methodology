@@ -1,0 +1,28 @@
+v1_element	v2_card	v2_check
+model: assumptions per component (value, order, trust, state space, lifecycle, side effect)	C02	6-category floor per rank-4/5 component, or an NA exclusion per missing category
+model: key and secret handling	C02 C04	model/secrets.tsv when a role holds KEYS; readable FILE secrets and native code on outside inputs are dispatched
+recon: deployed build equals source	C01	provenance.tsv; a deployed hash not rebuilt from MAINNET_COMMIT is a static hit that must be dispatched
+method bank: specialist methods actually run	C06	method-run-required.tsv; a required child is CANDIDATE, RAN (all HOLDS, sites in calls=) or escaped, never NO_SITE
+model: intended behavior per entry	C02	INTENT promise for every rank-4/5 flow, sourced at the flow entry
+model: seams between components	C02 C09 C10	cross_runtime column; risky seams source assumptions; computed EDGES must each be a seam or a RELATION exclusion; pairs for every sourced seam; seam-escalation.tsv
+model: timing across seams and dependencies	C02	TEMPORAL: value or cross-runtime seams and every dependency hold an ORDER/TIMING/SHARED_STATE/LIFECYCLE assumption or an NA exclusion
+recon: label effect (what each commit changed)	C01 C03	sets/commit-funcs.tsv; each changed value function gets a plan
+recon: fork delta against upstream	C00 C03	UPSTREAM_COMMIT; plans in every fork-delta value file
+recon: functions touched by several authors	C03	sets/author-overlap.tsv; a plan in each overlap function
+council seeds	C03	TRANSPORT always, PRIMITIVE when there is prior work, per-author repeated shapes
+prior art: every place findings live	C01	prior-art-search.tsv: ORG_REPOS, BOUNTY_PAGE, AUDITOR_INDEX, WEB
+prior fix: did the fix close the mechanism	C06	fix-titled commits since PRIOR that touch value functions need a priorfix row with resolving siblings
+council: beat the last auditor	C08	council/beat-the-auditor.md with MISSED/COMPLETE lines tied to s2 rows
+report: dup rate, prior art by source, origin, saturation, unpaired seams	C13	coverage.md sections computed by the gate
+adjudication: sibling sweep per finding	C12	adj/<id>/siblings.txt must flag the site; every hit triaged SELF, LEDGER or NOT_SAME
+adjudication: argue it higher, caveats, platform lines, usage on chain	C12	argue_high, caveats (when the chain's files hold caveat lines), platform_lines, EXTERNAL usage from live reads
+ledger: no orphan PoCs	C11	every tests/ file is some run's test_file; every runs/*.run is dispatched
+close: feed findings back into sweeps	C13	feedback.tsv: KNOWN sweep hits the site, or a PROPOSED regex that flags it
+fuzz depth	C05	FUZZ HOLDS needs V2-FUZZ-EXECS at least FUZZ_EXECS (default 1000000)
+read every risky file in full	C02	v2gate.sh read; files holding rank-4/5 entries, sinks, value reads or guards read at C with a matching sha
+target saturation	C00	SATURATION; SATURATED needs an owner escape
+atomic units (ops that commit together)	C09	units.tsv; each unit runs as a COMBO with unit_cells at least 2k^2
+defensive feature union	C09	a deviation row per DEFENSIVE-FEATURE-UNION row
+chains end where value moves	C10	terminal = moves, mints, freezes or halts value
+trusted value an outsider can produce	C02 C04 C05	idsrc + callers.tsv per guard path; GUARD/IDSRC/CALLER HOLDS needs an authorized control and a one-guard mutant
+external audit findings as mechanisms	C00 C06 C08	reference/mechanisms: VERIFIED routed as backstop children searched with their own regex, CREDIBLE as Stage-2 inputs; ingest check, no pending, fresh pull, catalog pinned for the run

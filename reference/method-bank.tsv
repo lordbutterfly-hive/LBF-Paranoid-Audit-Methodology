@@ -1,0 +1,127 @@
+method	tier	title	v2
+1	1	Code review (whole repo)	C02 (every source file in a component) + C05
+2	1	Cross-codebase reference: THORChain	C07
+3	1	Cross-codebase reference: Wormhole	C07 (required competitor)
+4	1	Cross-codebase reference: go-ethereum	C07 (required competitor)
+5	1	Cross-codebase reference: tss-lib	C07 (required competitor)
+6	1	Cross-codebase reference: Chainflip	C07
+7	2	Structural comparison vs reference protocol	BACKSTOP row M.7
+8	2	Four-lens: bug class	C06 catalog backstop
+9	2	Four-lens: invariant	C02 grid + C05 runs
+10	2	Four-lens: trust boundary	C02 seams, deps, assumptions
+11	2	Four-lens: state machine	C02 states (STATUS set, dead ends, stuck)
+12	2	Chain attack mapping	C10
+13	3	5-Phase: Reconnaissance	C00, C01
+14	3	5-Phase: Static analysis	C01 static
+15	3	5-Phase: Dynamic execution	C05
+16	3	5-Phase: CVE cross-reference	C01 static (advisory ids) + NATIVE / BUILD sweeps
+18	4	Protection params trace	BACKSTOP row M.18, must RUN (method-run-required.tsv)
+19	4	Error handling audit	C06 ERRORS sweep + SWALLOW set
+20	4	Supply chain + build	C01 static + BUILD / NATIVE sweeps
+21	4	Untested functions (line-by-line)	BACKSTOP row M.21
+22	4	Cross-module interaction boundaries	C02 seams + C10
+23	4	Blind spot: processing order + interactions	C09 pairs / triples
+24	5	Crypto: TSS threshold formal	BACKSTOP row M.24, must RUN (method-run-required.tsv)
+25	5	Crypto: Nonce lifecycle	C02 ids + ID_REPLAY column
+26	5	Crypto: Entropy + key lifecycle	BACKSTOP row M.26, must RUN (method-run-required.tsv)
+27	5	Crypto: Side channels + transcripts	BACKSTOP row M.27, must RUN (method-run-required.tsv)
+28	5	Crypto: Cross-chain replay	C02 ID_REPLAY column + catalog E13
+29	6	Economic: Multi-period game theory	BACKSTOP row M.29
+30	6	Economic: Liquidity + cascade Python sim	BACKSTOP row M.30
+31	6	Economic: Griefing cost curves	BACKSTOP row M.31
+32	7	Adversarial: Node operator scenarios	C03 seat C + C02 assumptions (NODE_OPERATOR violator)
+33	7	Adversarial: External + collusion	C03 seat C (K-of-N) + C02 assumptions
+36	8	Runtime: Devnet + chaos	BACKSTOP row M.36
+37	8	Runtime: Mempool + replay timing	BACKSTOP row M.37
+38	8	Runtime: Validator desync under load	BACKSTOP row M.38
+39	8	Runtime: Fault injection	BACKSTOP row M.39
+40	8	Runtime: SSH pentest of live node	BACKSTOP row M.40
+41	9	Fuzz: Parsers (custom_json, tx, multisig, settlement)	BACKSTOP row M.41
+42	9	Fuzz: Binary decoders (CBOR, RLP, BLS, CID)	BACKSTOP row M.42
+43	9	Fuzz: WASM contract inputs	BACKSTOP row M.43
+43b	9	Long-running fuzz campaign	BACKSTOP row M.43b
+44	10	Severity recalibration	C12
+46	10	Severity calibration vs CVSS	C12
+47	11	gosec	C01 static-required
+48	11	semgrep	C01 static-required
+49	11	staticcheck / govet	C01 static-required
+50	11	nilaway / nilness	C01 static-required
+51	11	codeql	C01 static-required
+51a	11	Slither / Mythril / Aderyn (EVM contracts)	C01 static-required (evm-sol)
+51b	11	STACY / clarinet check / Rendezvous (Clarity contracts)	NA: Clarity-only tools; no routed class has Clarity code
+52	12	Testnet exploit broadcast	BACKSTOP row M.52
+53	12	Mainnet read-only verification	C12 live_diff + LIVE_READ lane
+54	12	SSH pentest of validator node	BACKSTOP row M.54
+55	12	Deployed-WASM vs source diff	BACKSTOP row M.55
+56	13	Frontend audit (web apps, dashboards)	NA: the frontend is its own web-class run (C00 repo list), not a row inside another run
+57	13	WASM contract bytecode audit	BACKSTOP row M.57
+58	13	Hardware / HSM / key-mgmt audit	BACKSTOP row M.58
+59	13	Upgrade-path / migration audit	BACKSTOP row M.59
+60	13	Documentation / runbook audit	BACKSTOP row M.60
+61	14	Reproducible PoC per finding (`exploits/<id>/`)	C12 repro_run
+62	14	TLA+ spec + TLC model checker	BACKSTOP row M.62
+63	14	SMT-based invariant proofs (Z3 / CVC5)	BACKSTOP row M.63
+64	14	Property-based testing (rapid / gopter)	BACKSTOP row M.64
+65	14	Adversarial peer review (multi-round)	C03 round 2 + C12 adversary
+66	14	Public-report cross-reference library	C01 prior-art + C08
+67	14	Echidna-style differential fuzz	BACKSTOP row M.67
+68	14	Symbolic execution (Manticore / KLEE-equivalent)	BACKSTOP row M.68
+71	15	Live on-chain STATE enumeration (not just source)	BACKSTOP row M.71, must RUN (method-run-required.tsv)
+72	15	Cross-contract / cross-protocol composition	C02 seams + C10
+73	15	Economic / game-theory / MEV (code-as-designed)	BACKSTOP row M.73, must RUN (method-run-required.tsv)
+74	15	Multi-step attack-chain synthesis	C10
+75	15	External-dependency REAL adversarial behavior	C02 deps + assumptions (EXTERNAL violator)
+76	15	Off-chain / infrastructure surface	BACKSTOP row M.76, must RUN (method-run-required.tsv)
+77	15	Time / sequencing / between-ops & lifecycle windows	C02 STATE_EDGE / LIVENESS columns + C09
+78	16	File-rank / attack-surface prioritization	C02 rank
+79	16	Parallel narrow single-file × single-class agents	C06 backstop (child x site)
+80	16	PoC-FIRST empirical confirmation (THE core inversion)	C05 (verdicts only from runs)
+81	16	Invariant / PoC oracle (the smart-contract crash-oracle)	C05 (two oracles + excursion)
+82	16	Reproducible zero-setup artifact per finding (gate)	C12 repro_run
+83	16	Independent disprove-validator (every pass)	C12 adversary
+84	16	Chain-synthesis over the FULL inventory incl. the DISMISSED set, validated by RUNNING it	C10 (chain nodes = every ledger id)
+86	16	Reachability / Trace gate	C12 REACHED
+87	17	CL-1 `as-contract` authority trace	BACKSTOP row M.87
+88	17	CL-2 tx-sender vs contract-caller authz	BACKSTOP row M.88
+89	17	CL-3 raw uint subtraction underflow	BACKSTOP row M.89
+90	17	CL-4 unwrap-panic / panic-trap reachability	BACKSTOP row M.90
+91	17	CL-5 `.relative-contract-reference` deployment trap	BACKSTOP row M.91
+92	17	CL-6 trait-arg validation gate	BACKSTOP row M.92
+93	17	CL-7 stacks-block-time manipulation	BACKSTOP row M.93
+94	17	CL-8 fold-over-caller-list semantics	BACKSTOP row M.94
+95	17	CL-9 check-then-act / missing post-conditions	BACKSTOP row M.95
+96	17	CL-10 `default-to u0` fail-OPEN	BACKSTOP row M.96
+97	17	MM-1 self-liquidation P&L + seize rounding-direction	BACKSTOP row M.97
+98	17	MM-2 interest-index integrity + accrual-toggle erasure	BACKSTOP row M.98
+99	17	MM-3 oracle confidence/staleness/sign/expo matrix	BACKSTOP row M.99
+100	17	MM-4 rate-limiter / debt-cap bypass	BACKSTOP row M.100
+101	17	MM-5 first-depositor / ERC-4626 inflation variant	BACKSTOP row M.101
+102	17	MM-6 bad-debt socialization gaming	BACKSTOP row M.102
+103	17	MM-7 SIP-010 / non-standard collateral quirks	BACKSTOP row M.103
+104	17	MM-8 IR / utilization denominator div-by-zero	BACKSTOP row M.104
+105	17	MM-9 capital-constraint reality gate	BACKSTOP row M.105
+106	18	Read-only reentrancy (view returns stale mid-tx state to an external consumer)	BACKSTOP row M.106
+107	18	Hook/callback reentrancy (onReceived, ERC677/777, fee-on-transfer hooks)	BACKSTOP row M.107, must RUN (method-run-required.tsv)
+108	18	ERC-4626 / vault inflation & exchange-rate manip (cascading liq of third parties)	BACKSTOP row M.108, must RUN (method-run-required.tsv)
+109	18	Precision/rounding-direction + GUARD-CONSTANT correctness (re-derive every guard's literal)	BACKSTOP row M.109, must RUN (method-run-required.tsv)
+110	18	Contract-level DoS (unbounded loop, block-gas-limit, push-payment-revert, gas-griefing)	BACKSTOP row M.110
+111	18	Arbitrary external call / unchecked-call-return + delegatecall-to-untrusted	BACKSTOP row M.111
+112	18	Uninitialized / re-init / initializer front-run	BACKSTOP row M.112
+113	18	Proxy storage-collision & selector-clash (distinct from #59 migration)	BACKSTOP row M.113
+114	18	Oracle freshness/staleness/sequencer-uptime (systematic checklist)	BACKSTOP row M.114
+115	18	Input/parameter validation as a DEDICATED agent	BACKSTOP row M.115, must RUN (method-run-required.tsv)
+116	18	Reward/emission/accounting manipulation (distinct from oracle)	BACKSTOP row M.116
+117	18	Malicious/non-standard-token composition (systematic per token-path)	BACKSTOP row M.117, must RUN (method-run-required.tsv)
+118	18	TOD / sandwich / slippage / commit-reveal absence	BACKSTOP row M.118
+119	18	Weak randomness / predictable RNG	BACKSTOP row M.119
+120	18	Intent / solver / liquidity-exhaustion (emerging 2025-26)	BACKSTOP row M.120
+121	18	Cross-chain message replay / nonce-table / chain-id reuse (message variant; cf #28 TSS-replay)	BACKSTOP row M.121
+122	added	Key management + signing infrastructure	BACKSTOP row M.122, must RUN (method-run-required.tsv)
+123	added	Bridge-specific checklist	BACKSTOP row M.123
+124	added	Formal verification (promoted from Tier 14)	BACKSTOP row M.124
+125	added	OWASP SC Top 10 priority weighting	BACKSTOP row M.125
+126	added	ERC-4626 specific audit	BACKSTOP row M.126
+127	prose	BLAMELESS-FAULT CASCADE (failure-state-seeded)	BACKSTOP row M.127, must RUN (method-run-required.tsv)
+128	prose	STATEFUL FAILURE-PATH EXECUTION (partial / interleaved / reverted runtime states)	BACKSTOP row M.128, must RUN (method-run-required.tsv)
+129	prose	TRACE-MINED INVARIANT INFERENCE (the ASan-blind-spot closer)	BACKSTOP row M.129, must RUN (method-run-required.tsv)
+130	prose	METAMORPHIC RELATION TESTING (the oracle-problem closer)	BACKSTOP row M.130, must RUN (method-run-required.tsv)

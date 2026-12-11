@@ -1,0 +1,20 @@
+set	regex	note
+WRITE	\.(InsertOne|InsertMany|UpdateOne|UpdateMany|ReplaceOne|FindOneAndUpdate|FindOneAndReplace|FindOneAndDelete|BulkWrite|DeleteOne|DeleteMany)\(	mongo writes
+WRITE	\.(Exec|ExecContext)\(	sql writes
+ENTRY	^func \(r \*[a-zA-Z]*Resolver\)	gql resolvers
+ENTRY	\.(HandleFunc|Handle)\("	http routes
+ENTRY	//go:wasmexport|^//export 	wasm exports
+ENTRY	SetStreamHandler\(|\.Subscribe\(|RegisterTopicValidator\(	p2p handlers
+ID	(is|Is|has|Has|mark|Mark|set|Set|check|Check)[A-Za-z]*(Processed|Seen|Used|Spent|Executed|Nonce|Dup)[A-Za-z]*\(	consume-once checks and marks
+ID	[Nn]once *(==|!=|<=|>=|<|>|\+\+|\+=)	nonce compare or advance
+ID	seen\[	seen maps
+ID	[Aa]lready (processed|exists|seen|used|executed|spent|claimed)	dedup branches
+ID	[Dd]edup[A-Za-z]*\(	dedup calls
+ID	ErrDuplicate|duplicate key|IsDuplicateKeyError	unique-index dedup
+PANIC	panic\(	panics
+PANIC	should (not|never) happen|[Uu]nreachable|[Ii]nvariant	code-implied invariants
+SWALLOW	(^|[[:space:]])_ = [A-Za-z_][A-Za-z0-9_.]*\(	discarded error or return
+SWALLOW	(^|[[:space:]])_, _ = [A-Za-z_]	discarded pair
+STATUS	\.Status *= |[Ss]et[A-Za-z]*Status\(|"status": *|Status: *"	status writes, status literals, status-keyed queries
+EXTERNAL	http\.(Get|Post|NewRequest(WithContext)?)\(|\.Do\(req|rpc\.Dial|ethclient\.Dial|rpcclient\.New|\.CallContext\(	network inputs
+EXTERNAL	os\.Getenv\(|os\.ReadFile\(|ioutil\.ReadFile\(	config and file inputs

@@ -1,0 +1,35 @@
+class	sweep_id	regex	pathspec
+go-node	INJECT	(json|bson|tinyjson|cbor)\.Unmarshal\(	*.go :!*_test.go
+go-node	ERRORS	return nil, (nil|false)[[:space:]]*$|fail(ing)?[ -]?open|ignor(e|ing) (the )?err	*.go :!*_test.go
+go-node	MOCKS	^func \([a-zA-Z_]+ \*?[A-Za-z_]*[mM]ock[A-Za-z_]*\) [A-Za-z_]+\([^)]*\) \{	*_test.go
+go-node	SIBLING	New\(Environment\{|contract_execution_context\.New\(	*.go :!*_test.go
+go-node	DRYRUN	New\(Environment\{|contract_execution_context\.New\(	modules/gql
+go-node	BOUNDS	for [a-z_, ]+ := range [A-Za-z_.]*(Txs|Transactions|Ops|Items|Entries|Msgs|Messages|Sigs|Signatures|Outputs|Inputs|Actions|Members|Commitments|Proofs|Headers|Blocks|Raw|Strs)\b	*.go :!*_test.go
+go-node	NATIVE	[Ww]asm[Ee]dge.*[0-9]+\.[0-9]+\.[0-9]+|blst|c-?kzg|secp256k1|#cgo|import "C"	go.mod Dockerfile* *.go
+go-node	BUILD	curl [^|]*\| *(sudo )?(ba)?sh|bash /tmp/|raw\.githubusercontent\.com/[^ ]+/(master|main)/|:latest	Dockerfile* *.sh .github
+go-node	DIVIDE	^([^/"]|"[^"]*")*[]A-Za-z0-9_)] (/|%)=? [A-Za-z0-9_(]|\.(Div|Mod|Quo|QuoRem|DivMod|DivRound|Rem)\(	*.go :!*_test.go
+go-node	LEDGER-WRITERS	StoreLedger\(	*.go :!*_test.go
+go-contract	INJECT	(params|instruction|p|inner|input|args)\.(From|To|Recipient|Beneficiary|RefundTo|User|Provider|ReturnAddress|RouterContract|DexContractId|Asset0MappingContract|Asset1MappingContract|MappingContract)\b|func \([a-z]+ \*?[A-Za-z]+\) DrawAssetFrom\(	*.go :!*_test.go :!*_tinyjson.go
+go-contract	INJECT-STRUCT	^type [A-Za-z]*(Params|Header|Instruction|Input|Args|Request|Payload|Msg)[A-Za-z]* struct	*.go :!*_test.go :!*_tinyjson.go
+go-contract	SIBLING	//go:wasmexport |^//export 	*.go :!*_test.go :!*_tinyjson.go
+go-contract	SIBLING-AUTH	^func (check|require|only|assert)(Owner|Admin|Auth|Caller|Operator)[A-Za-z]*\(	*.go :!*_test.go :!*_tinyjson.go
+go-contract	ERRORS	^\s*(sdk\.ContractCall|sdk\.TryContractCall|tinyjson\.Unmarshal|json\.Unmarshal|[A-Za-z_.]+\.TransferAsset|[A-Za-z_.]+\.DrawAssetFrom)\(|,\s*_\s*:?=\s*[A-Za-z_.]+\(	*.go :!*_test.go :!*_tinyjson.go
+go-contract	BOUNDS	(params|instruction|p|input)\.(AmountIn|Amount0|Amount1|LpAmount|MinAmountOut|MinLpOut|RefBps|FeeBps|MaxFee|PayoutGasLimit|Amp|Decimals0|Decimals1|Amount)\b	*.go :!*_test.go :!*_tinyjson.go
+go-contract	BOUNDS-NARROW	func [A-Za-z]*(Len|Length|Size|Count)[A-Za-z]*\([^)]*\) u?int[0-9]*|\bint\([a-z][A-Za-z0-9_.]*\.(Uint64|Uint32|Int64)\(\)\)	*.go :!*_test.go :!*_tinyjson.go
+go-contract	MOCKS	sdk_stub|[Mm]ock[A-Z][A-Za-z]*|always.?true	*_test.go *stub*.go
+web	SIBLING-ORIGIN	isAllowedNodeUrl\(|isAllowedUpstreamUrl\(|reqOrigin|sec-fetch-site|ALLOWED_ROOT_DOMAINS|request\.headers\.get\(['\"](origin|referer)	src :!*.test.ts :!*.spec.ts :!*.test.js :!**/mock*/** :!**/testing/**
+web	INJECT	fetchActiveVaultAddress\(|fetchDepositContractAddress\(|requestBtcSwapDepositAddress\(|api/mapping-bot|bc1q[0-9a-z]{30,}|0x[0-9a-fA-F]{40}\b|getHiveAssetName\(\)|getHbdAssetName\(\)|DEX_ROUTER_CONTRACT_ID =|routeContract \?\?	src :!*.test.ts :!*.spec.ts :!*.test.js :!**/mock*/** :!**/testing/**
+web	DRYRUN	SimulateContractCallsStore\(\)|rc_used|rcUsed|RC_MARGIN|RC_COST_MARGIN|sizeRcLimit\(|simulateContractCalls	src :!*.test.ts :!*.spec.ts :!*.test.js :!**/mock*/** :!**/testing/**
+web	BUILD	tarball:|codeload\.github\.com|github\.com/.*resolution|resolution: \{tarball	pnpm-lock.yaml package-lock.json yarn.lock package.json
+web	FRONTEND	\{@html|innerHTML|eval\(|new Function\(|redirect_url|goto\(redirect|window\.location\s*=|dangerouslySetInnerHTML	src :!*.test.ts :!*.spec.ts :!*.test.js :!**/mock*/** :!**/testing/**
+web	ERRORS	catch *\{|catch *\(|\.catch\(	src :!*.test.ts :!*.spec.ts :!*.test.js :!**/mock*/** :!**/testing/**
+web	BOUNDS	Math\.min\(Math\.max|MAX_[A-Z_]+ *=|\.length *[<>]=? *[0-9]+|99\.99|MAX_DEPOSIT_INSTRUCTIONS	src :!*.test.ts :!*.spec.ts :!*.test.js :!**/mock*/** :!**/testing/**
+web	COMBO	extraOps|\[approve, *swap\]|approveOps|txs\.push|for \(const tx of txs\)	src :!*.test.ts :!*.spec.ts :!*.test.js :!**/mock*/** :!**/testing/**
+web	MOCKS	vi\.mock\(|fetchImpl|request: async|jest\.mock\(	*.test.ts *.spec.ts *.test.js *.spec.js tests test __tests__
+web	NATIVE	from ['\"]bitcoinjs-lib|tiny-secp256k1|from ['\"](node:)?crypto['\"]|@noble/|@scure/	src :!*.test.ts :!*.spec.ts :!*.test.js :!**/mock*/** :!**/testing/**
+evm-sol	SIBLING	function [A-Za-z0-9_]+\([^)]*\)[^{;]*(external|public)	*.sol :!*.t.sol :!*.s.sol
+evm-sol	ERRORS	\.call\{|\.call\(|\.delegatecall\(|\.send\(|catch *(\([^)]*\))? *\{ *\}|try 	*.sol :!*.t.sol :!*.s.sol
+evm-sol	INJECT	ecrecover\(|abi\.decode\(|signature|[Nn]once|chainid|block\.chainid	*.sol :!*.t.sol :!*.s.sol
+zk-rust	ERRORS	unwrap_or_default\(\)|unwrap_or\(|\.ok\(\) *;|let +_ *=	*.rs
+zk-rust	INJECT	io::read|read_vec\(|serde_json::from_|bincode::deserialize|std::env::var	*.rs
+zk-rust	BOUNDS	as (u|i)(8|16|32|64|size)\b|try_into\(\)\.unwrap\(\)|\[[a-z_]+\.\.	*.rs

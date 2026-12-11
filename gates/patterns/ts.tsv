@@ -1,0 +1,14 @@
+set	regex	note
+WRITE	(localStorage|sessionStorage)\.(setItem|removeItem|clear)\(	client storage that steers later calls
+WRITE	\b(sign|signTransaction|sendTransaction|signMessage|signTypedData|requestBroadcast|requestCustomJson|requestTransfer|requestSignBuffer|broadcast|writeContract)\(	wallet signs and broadcasts (value moves)
+WRITE	method: *['"](POST|PUT|PATCH|DELETE)['"]	HTTP writes
+WRITE	\.(insertOne|insertMany|updateOne|updateMany|deleteOne|deleteMany|findOneAndUpdate|upsert|bulkWrite)\(	database writes in API routes / indexers
+WRITE	\b[A-Za-z_][A-Za-z0-9_]*(Store|store)\.(set|update)\(	svelte store writes
+ENTRY	export +(async +)?(function|const) +(GET|POST|PUT|PATCH|DELETE|load|actions|handle|handleFetch|handleError)\b	SvelteKit routes, loads, actions, hooks
+ENTRY	\b(app|router)\.(get|post|put|patch|delete|use|all)\(	express / server routes
+ENTRY	addEventListener\( *['"](message|storage)['"]	cross-window and storage events
+ID	[Nn]once|\btxid\b|tx_?[Ii]d|tx_?[Hh]ash|[Ii]dempoten|request_?[Ii]d|[Dd]eadline|chain_?[Ii]d|chainId	replay and binding ids
+PANIC	throw new [A-Za-z]*Error\( *['"`][^'"`]*([Ss]hould (not|never)|[Uu]nreachable|[Ii]nvariant|[Ii]mpossible|[Nn]ever happen)|console\.assert\(|\bassert\(	code-implied invariants
+SWALLOW	catch *(\([^)]*\))? *\{ *\}|\.catch\( *\(\) *=> *(\{ *\}|null|undefined)\)|catch *(\([^)]*\))? *\{ *return *(null|undefined|false|0|\[\]|\{\})?;? *\}	swallowed failure
+STATUS	\b(status|state|phase|step) *(:|=|===|!==|==) *['"][A-Za-z_-]+['"]	string state values
+EXTERNAL	\bfetch\(|\baxios[.(]|(localStorage|sessionStorage)\.getItem\(|import\.meta\.env|process\.env|\$env/|window\.(location|ethereum|hive_keychain|opener)|postMessage\(|searchParams\.get\(	network, storage, env and URL inputs
