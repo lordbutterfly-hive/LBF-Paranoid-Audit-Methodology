@@ -539,7 +539,7 @@ for i in T_XFER_ATOM T_WD_REPLAY T_WD_PRIV; do gate run $i control >/dev/null; d
 RERUN=0 gate C05 >/dev/null
 
 # ---------- C06 ----------
-printf 'pa_id\tfix_commit\tm_funcs\tf_funcs\tverdict\thyp_id\tsiblings\nPA1\t%s\t%s\t%s\tPARTIAL\tPA1\t%s\n' "$C2" "$L::Withdraw;$H::Handle" "$L::Withdraw" "$RG" > priorfix.tsv
+printf 'pa_id\tfix_commit\tm_funcs\tf_funcs\tverdict\thyp_id\tsiblings\ttaint_regex\treaders\nPA1\t%s\t%s\t%s\tPARTIAL\tPA1\t%s\t%s\t%s\n' "$C2" "$L::Withdraw;$H::Handle" "$L::Withdraw" "$RG" 'Processed\[|Reqs\[id\]' "$L::Withdraw=FIXED;$L::Request=SAFE:own dedup on Reqs[id], one escrow per id;$L::Settle=SAFE:relayer only, flips a status, moves no value" > priorfix.tsv
 printf 'row_id\tkind\tlane\trun_id\twhy\nPA1\tPRIORFIX\tTEST\tT_WD_REPLAY\t-\n' > dispatch-C06.tsv
 printf 'sweep_id\tregex\tpathspec\tcanary_repo\tcanary_commit\tcanary_site\nSW1\tProcessed\\[[a-z]+\\] = true\tledger\t.\t%s\t%s\n' "$C1" "$CAN" > sweeps.tsv
 mkdir -p sweeps; (cd "$R" && git grep -n -E 'Processed\[[a-z]+\] = true' "$C2" -- ledger | sed "s|^$C2:||" | cut -d: -f1,2 | sort -u) > sweeps/SW1.hits

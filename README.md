@@ -184,7 +184,7 @@ A new target class needs rows in `catalog-routing.tsv`, `class-patterns/<class>.
 | `method-run-required.tsv` (17 methods that must run, not only be searched) | C06 |
 | `mechanisms/` (mechanisms from public audit reports, see below) | C00, C06, C08 |
 | `V1-PARITY.tsv` (each place the first method was stronger, and the V2 check that now covers it) | the owner |
-| `sweeps-required.tsv` (34 sweeps: regex and pathspec) | C06 (the gate re-runs each sweep on its canary from `CANARY_ROOT/canaries.tsv`, in the repo that row names) |
+| `sweeps-required.tsv` (36 sweeps: regex and pathspec) | C06 (the gate re-runs each sweep on its canary from `CANARY_ROOT/canaries.tsv`, in the repo that row names) |
 | `council/COUNCIL.md`, `stage1.workflow.js`, `stage2.workflow.js` | C03, C08 |
 | `WINNING-ANGLES.md`, `MECHANISM-CORPUS.md`, `PRIMITIVE-CATALOG.md` | C03 primes (attack moves, no findings in them) |
 | `DEFENSIVE-FEATURE-UNION.md` | C09 |

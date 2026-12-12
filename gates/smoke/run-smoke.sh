@@ -302,6 +302,12 @@ plant P06-ranholds   C06 "RAN run T_WD_REPLAY_X is not HOLDS" "setcol backstop.t
 plant P06-fixrow     C06 "fix commits since the prior audit that changed a value function with no fix-vs-mechanism row" "setcol priorfix.tsv PA1 fix_commit $C1"
 plant P06-siblings   C06 "priorfix siblings must be"       "setcol priorfix.tsv PA1 siblings NONE"
 plant P06-sibbad     C06 "priorfix siblings must be"       "setcol priorfix.tsv PA1 siblings '$L:9999'"
+plant P06-taintnone  C06 "taint_regex empty"               "setcol priorfix.tsv PA1 taint_regex -"
+plant P06-taintoff   C06 "taint_regex hits no function the fix changed" "setcol priorfix.tsv PA1 taint_regex 'r.Status = '"
+plant P06-reader     C06 "reader not traced"               "setcol priorfix.tsv PA1 readers '$L::Withdraw=FIXED'"
+plant P06-rfixed     C06 "marked FIXED but the fix did not change it" "setcol priorfix.tsv PA1 readers '$L::Withdraw=FIXED;$L::Request=FIXED;$L::Settle=SAFE:relayer only, moves no value'"
+plant P06-rdisp      C06 "DISPATCH needs a PRIORFIX dispatch row" "setcol priorfix.tsv PA1 readers '$L::Withdraw=FIXED;$L::Request=DISPATCH;$L::Settle=SAFE:relayer only, moves no value'"
+plant P06-rsafe      C06 "needs =FIXED, =DISPATCH or =SAFE" "setcol priorfix.tsv PA1 readers '$L::Withdraw=FIXED;$L::Request=SAFE:own dedup on Reqs[id];$L::Settle=SAFE:x'"
 # ---- added checks: beat the auditor, defensive features, atomic units ----
 plant P08-beat       C08 "missing-or-empty: council/beat-the-auditor.md" "rm council/beat-the-auditor.md"
 plant P08-beatflow   C08 "does not name a top-rank flow"   "sed -i 's/XFER/WD/g' council/beat-the-auditor.md"

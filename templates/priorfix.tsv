@@ -1,1 +1,1 @@
-pa_id	fix_commit	m_funcs	f_funcs	verdict	hyp_id	siblings
+pa_id	fix_commit	m_funcs	f_funcs	verdict	hyp_id	siblings	taint_regex	readers

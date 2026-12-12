@@ -727,7 +727,7 @@ run_required(){ local cls; cls="$(kv TARGET_CLASS)"; [ -s "$REF/method-run-requi
   clean "$RD/$M/grid.tsv" | awk -F'\t' 'NR>1 && $2=="PRICE" && $3=="OPEN"{f=1} END{exit !f}' && price=Y
   awk -F'\t' -v c="$cls" -v L=$live -v P=$pooled -v K=$keys -v R=$price 'NR>1 && ($1=="always"||$1==c) && ($3=="ALWAYS" || ($3=="LIVE"&&L=="Y") || ($3=="POOLED"&&P=="Y") || ($3=="KEYS"&&K=="Y") || ($3=="PRICE"&&R=="Y")){print $2}' "$REF/method-run-required.tsv" | grep -x -F -f <(body "$RD/routing.tsv" | cut -f1) | sort -u; }
 g_C06(){ need priorfix.tsv sweeps.tsv sweeps-triage.tsv backstop.tsv || return
-  local f=priorfix.tsv; hdr $f $'pa_id\tfix_commit\tm_funcs\tf_funcs\tverdict\thyp_id\tsiblings' || return
+  local f=priorfix.tsv; hdr $f $'pa_id\tfix_commit\tm_funcs\tf_funcs\tverdict\thyp_id\tsiblings\ttaint_regex\treaders' || return
   clean "$RD/prior-art.tsv" | awk -F'\t' 'NR>1 && $5=="FIXED"{print $1}' > "$TMP/fixed"; gap "prior FIXED findings with no fix-vs-mechanism row" <(col $f pa_id) "$TMP/fixed"
   enum $f verdict 'COVERED|PARTIAL|RESIDUAL|NOT_AT_PIN'
   # every fix commit since the prior audit that changed a value function gets the same fix-vs-mechanism row (pa_id FIX-<sha12>), not only the fixes a report named
@@ -737,7 +737,7 @@ g_C06(){ need priorfix.tsv sweeps.tsv sweeps-triage.tsv backstop.tsv || return
   col $f siblings | while IFS= read -r sb; do [[ "$sb" =~ ^NONE:.{8,}$ ]] && continue; [ -n "$(printf '%s\n' "$sb" | splitl)" ] || { echo "[$sb]"; continue; }
     printf '%s\n' "$sb" | splitl | while IFS= read -r x; do cite_line "$x" >/dev/null || echo "$x"; done; done > "$TMP/sib"
   [ -s "$TMP/sib" ] && fail "priorfix siblings must be the sibling sites swept (file:line list) or NONE:<why>: $(head -3 "$TMP/sib" | tr '\n' ' ')"
-  clean "$RD/$f" | tail -n +2 | while IFS=$'\t' read -r pa fx mf ff vd hy sb; do
+  clean "$RD/$f" | tail -n +2 | while IFS=$'\t' read -r pa fx mf ff vd hy sb tx rdr; do
     G cat-file -e "$fx^{commit}" 2>/dev/null || { echo "BAD $pa fix_commit $fx does not exist"; continue; }
     if ! G merge-base --is-ancestor "$fx" "$C" 2>/dev/null; then [ "$vd" = NOT_AT_PIN ] || echo "BAD $pa fix not in TARGET_COMMIT, verdict must be NOT_AT_PIN"; continue; fi
     read -r -a SRCG <<< "$SRC_GLOBS"; G show -U0 --format= "$fx" -- "${SRCG[@]}" | TRE="$TEST_RE" awk '/^\+\+\+ b\//{f=substr($0,7); if(f ~ ENVIRON["TRE"]) f=""} f!="" && /^@@/{split($3,a,","); s=substr(a[1],2); n=(a[2]==""?1:a[2]); if(n==0) n=1; for(i=0;i<n;i++) print f"\t"s+i}' | sort -u |
@@ -751,6 +751,16 @@ g_C06(){ need priorfix.tsv sweeps.tsv sweeps-triage.tsv backstop.tsv || return
     local want=PARTIAL; [ "$inter" -eq "$all" ] && want=COVERED; [ "$inter" -eq 0 ] && want=RESIDUAL
     [ "$vd" = "$want" ] || echo "BAD $pa verdict $vd, computed $want (M∩F=$inter of $all)"
     if [ "$want" != COVERED ]; then [ -n "$(in_dispatch PRIORFIX | grep -x "$pa")" ] || echo "BAD $pa $want needs a PRIORFIX dispatch row"; fi
+    # every function the attacker-touched value reaches at TARGET_COMMIT is a reader: changed by the fix (FIXED), dispatched (<pa_id>@<file::Func>) or SAFE:<why>
+    if [ -z "$tx" ] || [ "$tx" = - ]; then echo "BAD $pa taint_regex empty (the attacker-touched value and every name it travels under)"; continue; fi
+    G grep -n -I -E -e "$tx" "$C" -- "${SRCG[@]}" 2>/dev/null | sed "s|^$C:||" | cut -d: -f1,2 | while IFS=: read -r fl ln; do [[ "$fl" =~ $TEST_RE ]] || func_of "$C" "$fl" "$ln"; done | sort -u > "$TMP/RH"
+    comm -12 "$TMP/RH" "$TMP/F" | grep -q . || echo "BAD $pa taint_regex hits no function the fix changed (name the value the fix guards)"
+    printf '%s\n' "$rdr" | splitl > "$TMP/RL"; sed 's/=.*//' "$TMP/RL" | sort -u | comm -13 - "$TMP/RH" | sed "s|^|BAD $pa reader not traced (taint_regex hits it): |"
+    while IFS= read -r e; do fn="${e%%=*}"; st="${e#*=}"
+      case "$st" in FIXED) grep -qx -F -- "$fn" "$TMP/F" || echo "BAD $pa reader $fn marked FIXED but the fix did not change it";;
+        DISPATCH) in_dispatch PRIORFIX | grep -qx -F -- "$pa@$fn" || echo "BAD $pa reader $fn DISPATCH needs a PRIORFIX dispatch row $pa@$fn";;
+        SAFE:????????*) ;;
+        *) echo "BAD $pa reader $fn needs =FIXED, =DISPATCH or =SAFE:<why, 8+ chars>";; esac; done < "$TMP/RL"
   done > "$TMP/pf"; grep -q . "$TMP/pf" && fail "priorfix: $(head -4 "$TMP/pf" | tr '\n' ';')"
   hdr sweeps.tsv $'sweep_id\tregex\tpathspec\tcanary_repo\tcanary_commit\tcanary_site' || return
   awk -F'\t' -v c="$(kv TARGET_CLASS)" '$1==c{f=1} END{exit !f}' "$REF/sweeps-required.tsv" || fail "reference/sweeps-required.tsv has no sweep for class $(kv TARGET_CLASS) (every class needs at least one)"
