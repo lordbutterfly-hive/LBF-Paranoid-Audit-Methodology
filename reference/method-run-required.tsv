@@ -18,3 +18,5 @@ evm-sol	M.107	ALWAYS
 evm-sol	M.117	ALWAYS
 go-contract	M.107	ALWAYS
 go-contract	M.117	ALWAYS
+js-node	M.107	ALWAYS
+js-node	M.117	ALWAYS

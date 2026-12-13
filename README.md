@@ -25,7 +25,7 @@ For one repo at one pinned commit, a run:
 | Technique | What it does | Tools |
 |---|---|---|
 | Computed attack surface | At the pinned commit the gate greps 7 kinds of sites (value writes, entry points, consumed ids, panics, swallowed errors, status writes, external inputs). Each must be modeled or excluded with a reason. | per-language patterns in `gates/patterns/` |
-| Static analysis | Every tool for the target class runs at the pinned commit; every hit in a value file is triaged. | go-node: govulncheck, gosec, staticcheck, nilaway, the Go race detector, a cgo dependency check, semgrep, CodeQL. go-contract: govulncheck, gosec, staticcheck, semgrep. evm-sol: Slither, Aderyn, Mythril, semgrep. web: pnpm audit, semgrep. zk-rust: cargo audit, clippy, semgrep |
+| Static analysis | Every tool for the target class runs at the pinned commit; every hit in a value file is triaged. | go-node: govulncheck, gosec, staticcheck, nilaway, the Go race detector, a cgo dependency check, semgrep, CodeQL. go-contract: govulncheck, gosec, staticcheck, semgrep. evm-sol: Slither, Aderyn, Mythril, semgrep. web: pnpm audit, semgrep. js-node: npm audit, semgrep. zk-rust: cargo audit, clippy, semgrep |
 | Invariant mining | From the code and its documents: every documented promise, comment, README claim, test-as-spec and "unreachable" panic becomes a predicate, and every money flow gets an intent written before its guards are read. From real data: the model is checked against live mainnet records (a state the model lacks, a duplicate id = a replay that already happened, a negative balance, sums that must match, stuck states). Trace-mined invariants, metamorphic relations and stateful failure paths are required methods every run. | `live` read-only pulls, `model/MINED.tsv` |
 | Property tests on the real code | Every open cell of the attack grid gets a run against the real code, or stays UNDECIDED with the run that would decide it. A test must import the real package, start from an exploitable state and measure what the victim holds. | the language's test runner: go test, forge, vitest, cargo test |
 | Fuzzing | Bounds include 0, 1, dust and max; at least 1,000,000 executions per campaign. | the language's own fuzzer: Go fuzzing, Foundry fuzz and invariant tests, proptest or cargo-fuzz, fast-check |
@@ -57,7 +57,7 @@ Two modes:
 - **INTERNAL**, your own code: severity = damage. A bug is never rated lower because only an admin, a multisig or an insider can trigger it.
 - **EXTERNAL**, bug bounties: a victim gate applies (the victim is not the attacker, a third party really loses value, the flow is used on chain, no privileged precondition).
 
-Supported today: Go nodes and services, Go / TinyGo contracts, Solidity, TypeScript apps and Rust ZK code (see Target classes).
+Supported today: Go nodes and services, Go / TinyGo contracts, Solidity, TypeScript apps, JavaScript chain nodes with JS contracts and Rust ZK code (see Target classes).
 
 ## What it is not
 
@@ -168,6 +168,7 @@ A card must pass again when re-run after later cards. Exceptions go in `escapes.
 | go-contract | go | Go / TinyGo (WASM) contracts: DEX, bridges, tokens, NFTs, mappings | 8 | thorchain chainflip go-ethereum wormhole |
 | evm-sol | sol | Solidity contracts | 3 | thorchain chainflip wormhole |
 | web | ts | web apps, SDKs, wallets, bots | 10 | none |
+| js-node | ts | JavaScript chain nodes and sidechains with their in-repo JS contracts | 6 | none |
 | zk-rust | rust | Rust ZK provers and light clients | 3 | sp1-helios (upstream) |
 
 A repo with two languages = one run per language. Every class routes every catalog parent, all 45 incident shapes and the 77 method-bank rows no card runs (`reference/catalog-routing.tsv`). The only not-applicable rows are in `reference/catalog-na.tsv`, each with its reason.
@@ -184,7 +185,7 @@ A new target class needs rows in `catalog-routing.tsv`, `class-patterns/<class>.
 | `method-run-required.tsv` (17 methods that must run, not only be searched) | C06 |
 | `mechanisms/` (mechanisms from public audit reports, see below) | C00, C06, C08 |
 | `V1-PARITY.tsv` (each place the first method was stronger, and the V2 check that now covers it) | the owner |
-| `sweeps-required.tsv` (36 sweeps: regex and pathspec) | C06 (the gate re-runs each sweep on its canary from `CANARY_ROOT/canaries.tsv`, in the repo that row names) |
+| `sweeps-required.tsv` (42 sweeps: regex and pathspec) | C06 (the gate re-runs each sweep on its canary from `CANARY_ROOT/canaries.tsv`, in the repo that row names) |
 | `council/COUNCIL.md`, `stage1.workflow.js`, `stage2.workflow.js` | C03, C08 |
 | `WINNING-ANGLES.md`, `MECHANISM-CORPUS.md`, `PRIMITIVE-CATALOG.md` | C03 primes (attack moves, no findings in them) |
 | `DEFENSIVE-FEATURE-UNION.md` | C09 |

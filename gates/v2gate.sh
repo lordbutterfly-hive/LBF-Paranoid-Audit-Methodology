@@ -72,10 +72,12 @@ cites(){ local lab="$1" allow="${2:-}" x bad=""; while IFS= read -r x; do [ -z "
     [ -n "$allow" ] && [[ "$x" =~ ^($allow)$ ]] && continue; cite_line "$x" >/dev/null || bad="$bad $x"; done
   [ -z "$bad" ] || fail "unresolved cite ($lab) at ${C:0:12}:$(echo $bad | cut -c1-240)"; }
 is_comment(){ cite_line "$1" | grep -q -E '^[[:space:]]*(//|/\*|\*|#|<!--)'; }
-funcs_at(){ G show "$1:$2" 2>/dev/null | awk '{s=$0}
+funcs_at(){ local js=0; [[ "$2" =~ \.(js|mjs|cjs|ts|tsx|svelte)$ ]] && js=1; G show "$1:$2" 2>/dev/null | awk -v js=$js '{s=$0}
   s ~ /^func[ \t]/ {sub(/^func[ \t]*(\([^)]*\)[ \t]*)?/,"",s); if(match(s,/^[A-Za-z_][A-Za-z0-9_]*/)) print NR"\t"substr(s,1,RLENGTH); next}
   s ~ /^[ \t]*(export[ \t]+)?(default[ \t]+)?(async[ \t]+)?function[ \t]*\*?[ \t]*[A-Za-z_$]/ {sub(/^[ \t]*(export[ \t]+)?(default[ \t]+)?(async[ \t]+)?function[ \t]*\*?[ \t]*/,"",s); if(match(s,/^[A-Za-z_$][A-Za-z0-9_$]*/)) print NR"\t"substr(s,1,RLENGTH); next}
-  s ~ /^[ \t]*(export[ \t]+)?(const|let)[ \t]+[A-Za-z_$][A-Za-z0-9_$]*[ \t]*(:[^=]*)?=[ \t]*(async[ \t]*)?(\(|[A-Za-z_$][A-Za-z0-9_$]*[ \t]*=>)/ {sub(/^[ \t]*(export[ \t]+)?(const|let)[ \t]+/,"",s); if(match(s,/^[A-Za-z_$][A-Za-z0-9_$]*/)) print NR"\t"substr(s,1,RLENGTH); next}
+  s ~ /^[ \t]*(export[ \t]+)?(const|let)[ \t]+[A-Za-z_$][A-Za-z0-9_$]*[ \t]*(:[^=]*)?=[ \t]*(async[ \t]*)?(function[ \t(*]|\([^)]*\)[ \t]*(:[^=]*)?=>|\([^)]*$|[A-Za-z_$][A-Za-z0-9_$]*[ \t]*=>)/ {sub(/^[ \t]*(export[ \t]+)?(const|let)[ \t]+/,"",s); if(match(s,/^[A-Za-z_$][A-Za-z0-9_$]*/)) print NR"\t"substr(s,1,RLENGTH); next}
+  js==1 && s ~ /^[ \t]*[A-Za-z_$][A-Za-z0-9_$]*(\.[A-Za-z_$][A-Za-z0-9_$]*)+[ \t]*=[ \t]*(async[ \t]+)?(function[ \t(*]|\([^)]*\)[ \t]*=>|\([^)]*$|[A-Za-z_$][A-Za-z0-9_$]*[ \t]*=>)/ {sub(/^[ \t]*/,"",s); if(match(s,/^[A-Za-z_$][A-Za-z0-9_$.]*/)) print NR"\t"substr(s,1,RLENGTH); next}
+  js==1 && s ~ /^[ \t]+((public|private|protected|static|override|async)[ \t]+)*\*?[A-Za-z_$][A-Za-z0-9_$]*[ \t]*\(/ && s !~ /^[ \t]*(if|for|while|switch|catch|function|return|with|else|do|await|new|typeof|throw|yield|delete|void|super|this)[ \t(]/ && (s ~ /\)[ \t]*(:[^={]*)?\{[ \t]*$/ || s ~ /^[ \t]+(public|private|protected|static|override|async)[ \t]/) {sub(/^[ \t]+((public|private|protected|static|override|async)[ \t]+)*\*?/,"",s); if(match(s,/^[A-Za-z_$][A-Za-z0-9_$]*/)) print NR"\t"substr(s,1,RLENGTH); next}
   s ~ /^[ \t]*(pub(\([a-z]+\))?[ \t]+)?(const[ \t]+)?(async[ \t]+)?(unsafe[ \t]+)?fn[ \t]+[A-Za-z_]/ {sub(/^.*fn[ \t]+/,"",s); if(match(s,/^[A-Za-z_][A-Za-z0-9_]*/)) print NR"\t"substr(s,1,RLENGTH)}'; }
 func_of(){ local k; k="$TMP/fn/$(printf %s "$1:$2" | sha1sum | cut -c1-16)"; mkdir -p "$TMP/fn"; [ -e "$k" ] || funcs_at "$1" "$2" > "$k"
   awk -F'\t' -v l="$3" -v f="$2" '$1<=l{n=$2} END{print f"::"(n?n:"_TOP")}' "$k"; }
