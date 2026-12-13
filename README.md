@@ -27,6 +27,7 @@ For one repo at one pinned commit, a run:
 | Computed attack surface | At the pinned commit the gate greps 7 kinds of sites (value writes, entry points, consumed ids, panics, swallowed errors, status writes, external inputs). Each must be modeled or excluded with a reason. | per-language patterns in `gates/patterns/` |
 | Static analysis | Every tool for the target class runs at the pinned commit; every hit in a value file is triaged. | go-node: govulncheck, gosec, staticcheck, nilaway, the Go race detector, a cgo dependency check, semgrep, CodeQL. go-contract: govulncheck, gosec, staticcheck, semgrep. evm-sol: Slither, Aderyn, Mythril, semgrep. web: pnpm audit, semgrep. js-node: npm audit, semgrep. zk-rust: cargo audit, clippy, semgrep |
 | Invariant mining | From the code and its documents: every documented promise, comment, README claim, test-as-spec and "unreachable" panic becomes a predicate, and every money flow gets an intent written before its guards are read. From real data: the model is checked against live mainnet records (a state the model lacks, a duplicate id = a replay that already happened, a negative balance, sums that must match, stuck states). Trace-mined invariants, metamorphic relations and stateful failure paths are required methods every run. | `live` read-only pulls, `model/MINED.tsv` |
+| Critical-invariant proofs | Every critical invariant is split into mechanisms and seen four ways: the invariant tree, every way it can break (negated guards and rules, bug classes, a hostile-committer patch), rules quoted word for word, and the code units. Small audit batches with readbacks; a written proof per invariant where each checked value must be tied to an authoritative source; every open step and every instance found becomes a dispatched run. | C02P, `props/` |
 | Property tests on the real code | Every open cell of the attack grid gets a run against the real code, or stays UNDECIDED with the run that would decide it. A test must import the real package, start from an exploitable state and measure what the victim holds. | the language's test runner: go test, forge, vitest, cargo test |
 | Fuzzing | Bounds include 0, 1, dust and max; at least 1,000,000 executions per campaign. | the language's own fuzzer: Go fuzzing, Foundry fuzz and invariant tests, proptest or cargo-fuzz, fast-check |
 | Stateful campaigns for money | Money accounting holds only after a stateful campaign: random sequences of real calls over one shared state, conservation checked on what each sequence leaves. One fixed test is refused. | the same fuzzers |
@@ -67,7 +68,7 @@ Supported today: Go nodes and services, Go / TinyGo contracts, Solidity, TypeScr
 
 ## How a run is built
 
-One audit run = one repo, one language, codebase. The run goes through 14 phase cards (`cards/C00` to `cards/C13`). Each card says what to produce, in which file and with which exact columns. After each card, `gates/v2gate.sh` checks the output against the code and either passes or names exactly what is missing.
+One audit run = one repo, one language, codebase. The run goes through 15 phase cards (`cards/C00` to `cards/C13`, with `C02P` right after `C02`). Each card says what to produce, in which file and with which exact columns. After each card, `gates/v2gate.sh` checks the output against the code and either passes or names exactly what is missing.
 
 ## Why the gate exists
 
@@ -82,13 +83,14 @@ The V2 gate trusts nothing it can compute itself:
 - **One place for verdicts.** Scope, severity and dedup enter only at C12. A finding needs a call chain from an entry point, a twin run that passes with the guard put back, a before / after value change, an attacker who is not the victim, and an adversary review. Calibration: the gate picks 3 proven bugs from the bug file and puts them through C12 blind. If C12 kills any of them, the run stops.
 - **Locks.** Each passed card is hashed. Re-running a later card re-checks the earlier locks, so edits after the fact show.
 
-## The 14 cards
+## The 15 cards
 
 | card | what it does |
 |---|---|
 | C00 START | owner questions (agents or solo, internal or bounty, which repos and bug file), pinned commit, mainnet and upstream commits, scope; checks the mechanism catalog and pins the whole reference for the run |
 | C01 RECON | computed sets, static tools, triage of every static hit, all prior findings on the repo, deployed build vs source |
 | C02 MODEL | the model as 14 tables: flows, value kinds, guards, consumed ids, state machines, dependencies, promises, seams, assumptions, what each guard trusts, caller paths per guard, secrets. Every computed component edge must be a seam. Checked against real mainnet records (live mining) and against past bug sites, blind |
+| C02P INVARIANT PROOF | the critical invariants (what must never happen, split into the mechanisms that give it) seen through four lists: the invariant tree, every way each can break, the rules quoted from docs and comments, and the code units. Each item is audited in small batches with a readback; every invariant gets a written proof whose steps say what each checked value is tied to; every step that does not close becomes a dispatched run |
 | C03 COUNCIL STAGE 1 | blind attack plans from 4 seats (economist, mechanic, insider, saboteur) for every risky cell and assumption |
 | C04 DISPATCH | every open cell, plan, static hit, guard and mainnet violation gets exactly one run |
 | C05 SEARCH | the runs: real-code tests, fuzz, devnet or live reads. Verdicts computed by the gate |
@@ -105,7 +107,7 @@ The agent reads each card in full at its start and again at its end, and writes 
 
 ## What the gate cannot check
 
-The owner's checkpoints (after C02, after C08, before anyone says "clean") cover these:
+The owner's checkpoints (after C02 and C02P, after C08, before anyone says "clean") cover these:
 
 - that the agent runs the gate at all
 - idea quality: the council plans and the hypotheses (the report prints how many known bugs each stage found, as the measure)
@@ -152,7 +154,7 @@ bash "$M/gates/v2gate.sh" "$RD" C00
 Then card by card:
 
 1. **C00**: ask the owner: agents or solo; INTERNAL or EXTERNAL; repos and bug file. The commit walk stays OFF unless the owner asks for it (the agent never asks or offers). Fill `RUN.env` and `scope.txt`, gate C00.
-2. **C01**: `compute`, `static`, prior art. **C02**: the model (`slice <comp>` gives the work list per component; `view` writes `VIEW.md`). **Owner checkpoint: the C02 gate output and `VIEW.md`.**
+2. **C01**: `compute`, `static`, prior art. **C02**: the model (`slice <comp>` gives the work list per component; `view` writes `VIEW.md`). **C02P**: the critical invariants, their four lists, proofs and gaps. **Owner checkpoint: the C02 and C02P gate output, `VIEW.md` and `props/invariants.tsv`.**
 3. **C03** council Stage 1 (blind), **C04** dispatch, **C05** runs (`run <id> main|mutant|control|twin`, then `verdicts`).
 4. **C06** prior fix, required sweeps, backstop (`search <child> '<regex>'` for NO_SITE), **C07** commit walk only if the owner turned it on (`derive` writes the commit list), **C08** council Stage 2. **Owner checkpoint: the C08 gate output.**
 5. **C09** deviation, pairs, triples, **C10** escalation and chains, **C11** ledger, **C12** adjudication, **C13** close (`report` writes `coverage.md`). **Owner checkpoint before anyone says clean: `coverage.md` line 1 and `status`.**

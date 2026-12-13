@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # AUDIT METHOD V2 gate. It reads machine artifacts, recomputes every set it can, and never trusts a count I typed.
-#   v2gate.sh <rundir> C00 .. C13          gate one card (needs the locks of every earlier card)
+#   v2gate.sh <rundir> C00 .. C13, C02P    gate one card (needs the locks of every earlier card; C02P runs after C02)
 #   v2gate.sh <rundir> compute             write sets/* from patterns.tsv at TARGET_COMMIT
 #   v2gate.sh <rundir> static              run the static tools for LANG into static/
 #   v2gate.sh <rundir> run <run_id> <mode> execute runs/<run_id>.run (mode: main|mutant|control|twin)
@@ -285,7 +285,7 @@ V(){ awk -F'\t' -v i="$1" '$1==i{print $2}' "$RD/runs/VERDICTS.tsv" 2>/dev/null;
 # ---------- dispatch (all cards) ----------
 dispatch_all(){ local f; for f in "$RD"/dispatch.tsv "$RD"/dispatch-C*.tsv; do [ -e "$f" ] && body "$f"; done; }
 DH=$'row_id\tkind\tlane\trun_id\twhy'
-check_dispatch_file(){ local f="$1"; hdr "$f" "$DH" || return; enum "$f" kind 'HYP|CELL|GUARD|IDSRC|CALLER|MINED|STATIC|PRIORFIX|CATALOG|SWEEP|COMMITWALK|S2|DEV|COMBO|PATH|SEAM'
+check_dispatch_file(){ local f="$1"; hdr "$f" "$DH" || return; enum "$f" kind 'HYP|CELL|GUARD|IDSRC|CALLER|MINED|STATIC|PROP|PRIORFIX|CATALOG|SWEEP|COMMITWALK|S2|DEV|COMBO|PATH|SEAM'
   enum "$f" lane 'TEST|FUZZ|DEVNET|LIVE_READ|MANUAL_TRACE'; filled "$f" run_id
   clean "$RD/$f" | awk -F'\t' 'NR>1 && (($3=="MANUAL_TRACE") != ($5 ~ /^(NO_HARNESS|NEEDS_DEVNET|NEEDS_LIVE_STATE|NEEDS_L1_BROADCAST|ORACLE_NOT_WRITTEN)$/)){print NR-1}' | head -3 | grep -q . && fail "$f: why must be an enum exactly when lane=MANUAL_TRACE"
   clean "$RD/$f" | awk -F'\t' 'NR>1 && ($2=="GUARD"||$2=="IDSRC"||$2=="CALLER") && $3!~/^(TEST|FUZZ|MANUAL_TRACE)$/{print $1}' | head -3 | grep -q . && fail "$f: GUARD / IDSRC / CALLER rows need a TEST or FUZZ run (a mutant breaks the guard) or MANUAL_TRACE"
@@ -332,11 +332,11 @@ derive_walk(){ local g; g="$(kv WALK_GREP)"; mkdir -p "$RD/commitwalk"; { printf
     if [ -z "$b" ] || [ "$b" = ROOT ]; then git -C "$p" log --format=%H -i -E --grep="$g" "$h"; else git -C "$p" log --format=%H -i -E --grep="$g" "$b..$h"; fi | sed "s|^|$n\t|"; done; } > "$RD/commitwalk/denominator.tsv"; }
 
 # ---------- locks + log ----------
-CARDS="C00 C01 C02 C03 C04 C05 C06 C07 C08 C09 C10 C11 C12 C13"
-declare -A ART=([C00]="RUN.env scope.txt escapes.tsv catalog.sha256" [C01]="patterns.tsv sets static static-triage.tsv prior-art.tsv prior-art-search.tsv provenance.tsv prov" [C02]="model live"
+CARDS="C00 C01 C02 C02P C03 C04 C05 C06 C07 C08 C09 C10 C11 C12 C13"
+declare -A ART=([C00]="RUN.env scope.txt escapes.tsv catalog.sha256" [C01]="patterns.tsv sets static static-triage.tsv prior-art.tsv prior-art-search.tsv provenance.tsv prov" [C02]="model live" [C02P]="props"
  [C03]="council/s1-rows.tsv council/s1-seat-A.md council/s1-seat-B.md council/s1-seat-C.md council/s1-seat-D.md council/s1-grid.md" [C04]="dispatch.tsv routing.tsv"
  [C05]="runs" [C06]="priorfix.tsv sweeps.tsv sweeps sweeps-triage.tsv backstop.tsv backstop dispatch-C06.tsv" [C07]="commitwalk dispatch-C07.tsv"
- [C08]="council/s2-rows.tsv council/s2-seat-A.md council/s2-seat-B.md council/s2-seat-C.md council/s2-seat-D.md council/beat-the-auditor.md dispatch-C08.tsv"
+ [C08]="council/s2-rows.tsv council/s2-seat-A.md council/s2-seat-B.md council/s2-seat-C.md council/s2-seat-D.md council/beat-the-auditor.md council/blindspots.md council/blindspot-gaps.tsv dispatch-C08.tsv"
  [C09]="deviation.tsv combos.tsv combos-cut.tsv units.tsv dispatch-C09.tsv" [C10]="chains escalation.tsv seam-escalation.tsv seam-cands.tsv dispatch-C10.tsv" [C11]="ledger.tsv runs" [C12]="adj" [C13]="feedback.tsv coverage.md")
 lockfiles(){ local a; for a in ${ART[$1]}; do [ -e "$RD/$a" ] && (cd "$RD" && find "$a" -type f ! -name VERDICTS.tsv ! -name '*.lock'); done | sort; }
 check_locks(){ local c; for c in $CARDS; do [ "$c" = "$1" ] && break
@@ -631,8 +631,8 @@ g_mined(){ local MI=$M/mined.tsv mc id k d fd ex cl want c v n r m ac mx f2 c2 s
         [ "$v" = 0 ] && r=HOLDS_LIVE || r=VIOLATED_LIVE; printf 'R\t%s\t%s\t%s\t%s\t%s records not terminal after %s %s\n' "$id" "$k" "$n" "$r" "$v" "$mx" "$ac";;
     esac; done > "$TMP/mres"
   sed -n 's/^BAD //p' "$TMP/mres" > "$TMP/mbad"; [ -s "$TMP/mbad" ] && fail "live mining: $(head -4 "$TMP/mbad" | tr '\n' ';')"
-  { printf 'm_id\tkind\trows\tresult\tdetail\n'; grep '^R' "$TMP/mres" | cut -f2-; } > "$RD/$M/MINED.tsv"
-  awk -F'\t' 'NR>1{c[$4]++} END{printf "live mining:"; for(k in c) printf " %s=%d", k, c[k]; print ""}' "$RD/$M/MINED.tsv"; }
+  { printf 'm_id\tkind\trows\tresult\tdetail\n'; grep '^R' "$TMP/mres" | cut -f2-; } > "$RD/$M/mined-results.tsv"
+  awk -F'\t' 'NR>1{c[$4]++} END{printf "live mining:"; for(k in c) printf " %s=%d", k, c[k]; print ""}' "$RD/$M/mined-results.tsv"; }
 # one generated file the later cards read instead of 10 tables (never hand-edited; rewritten by every C02 run)
 do_view(){ local o="$RD/$M/VIEW.md" f
   { echo "# MODEL VIEW: written by v2gate.sh from model/*.tsv, never hand-edited. run=$(kv RUN_ID) target=${C:0:12}"
@@ -645,7 +645,7 @@ do_view(){ local o="$RD/$M/VIEW.md" f
       echo "### Assumptions landing here"; body "$RD/$M/assumptions.tsv" | awk -F'\t' -v f="$f" 'index($7,f"/")==1{print "- "$1" ["$2", violator "$5", attack "$8"] from "$3": "$4" | if false: "$6" -> "$7}'
       echo "### States"; body "$RD/$M/states.tsv" | awk -F'\t' -v f="$f" '$2==f{print "- "$1": "$3" -> "$4" ["$6"] at "$7" guard="$8" terminal="$5}'
     done
-    [ -s "$RD/$M/MINED.tsv" ] && { echo; echo "## Live-mined properties (real records at MAINNET_COMMIT; VIOLATED_LIVE is dispatched in C04)"; body "$RD/$M/MINED.tsv" | awk -F'\t' '{print "- "$1" "$2" rows="$3" "$4": "$5}'; }
+    [ -s "$RD/$M/mined-results.tsv" ] && { echo; echo "## Live-mined properties (real records at MAINNET_COMMIT; VIOLATED_LIVE is dispatched in C04)"; body "$RD/$M/mined-results.tsv" | awk -F'\t' '{print "- "$1" "$2" rows="$3" "$4": "$5}'; }
     echo; echo "## Logical IDs (every consuming site)"; body "$RD/$M/ids.tsv" | awk -F'\t' '{print "- "$1": "$2" (flows "$3")"}'
     echo; echo "## Promises"; body "$RD/$M/promises.tsv" | awk -F'\t' '{print "- "$1" ["$3"] "$4" ("$2", flow "$5")"}'
     [ -s "$RD/$M/callers.tsv" ] && { echo; echo "## Who can be the caller (per trusted guard or sink)"; body "$RD/$M/callers.tsv" | awk -F'\t' '{print "- "$1" via "$2": may = "$3"; outsider can = "$4" | "$5}'; }
@@ -659,6 +659,118 @@ do_search(){ local o="$RD/backstop/$1.txt"; case "$1" in */*) [[ "$1" =~ ^[A-Za-
 do_slice(){ local comp="$1" ps s; ps="$(clean "$RD/$M/components.tsv" | awk -F'\t' -v c="$comp" '$1==c{print $2}')"; [ -n "$ps" ] || { echo "unknown component $comp"; exit 2; }
   echo "# work list for component $comp ($ps)"; for s in $SETS; do echo "## $s"; body "$RD/sets/$s.tsv" | awk -F'\t' -v p="$ps" 'index($1,p)==1{print "- "$1"  "$2}'; done
   echo "## seams"; body "$RD/$M/seams.tsv" | awk -F'\t' -v c="$comp" '$2==c || $3==c{print "- "$0}'; }
+
+# ---------- C02P: critical invariants, four lists, proofs, gaps ----------
+P=props
+props_items(){ case "$1" in proof) cols $P/invariants.tsv inv_id statement;; break) cols $P/breaks.tsv brk_id pattern;; rule) cols $P/rules.tsv rule_id quote;; code) cols $P/code.tsv unit what;; esac; }
+is_cite(){ [[ "$1" =~ ^[^[:space:]]+:[0-9]+$ ]] && cite_line "$1" >/dev/null; }
+mains(){ clean "$RD/$P/invariants.tsv" | awk -F'\t' 'NR>1 && $2=="MAIN"{print $1}'; }
+# a blindspot file walks every MAIN invariant and ends with the finding that would surprise most
+check_blindspots(){ local m; mains | while IFS= read -r m; do has_tok "$m" "$RD/$1" || echo "$m"; done > "$TMP/bsm"
+  [ -s "$TMP/bsm" ] && fail "$1 does not walk these MAIN invariants: $(head -4 "$TMP/bsm" | tr '\n' ' ')"
+  grep -q -E '^SURPRISE: .{8,}' "$RD/$1" || fail "$1 needs a 'SURPRISE: <the finding that would surprise most tomorrow>' line"; :; }
+g_C02P(){ local I=$P/invariants.tsv B=$P/breaks.tsv R=$P/rules.tsv U=$P/code.tsv F=$P/proofs.tsv GP=$P/gaps.tsv lens rf
+  need $I $B $R $U $F $GP $P/rounds.tsv $P/blindspots.md $P/logsweep.md || return
+  hdr $I $'inv_id\tlevel\tparent\tstatement\tadversary\tflows' || return; hdr $B $'brk_id\tinv_id\tsource\tsite\tpattern\tresult' || return
+  hdr $R $'rule_id\tinv_id\tsource\tquote' || return; hdr $U $'unit\tinv_id\twhat' || return
+  hdr $F $'inv_id\tstep\tclaim\tsite\tagainst\tverdict' || return; hdr $GP $'gap_id\tinv_id\tlens\tsite\twhat' || return
+  hdr $P/rounds.tsv $'round\trules\tinvariants\tunits\tbreaks' || return
+  uniq_col $I inv_id; uniq_col $B brk_id; uniq_col $R rule_id; uniq_col $U unit; uniq_col $GP gap_id
+  enum $I level 'MAIN|SUB'; enum $B source 'NEGATE_GUARD|NEGATE_RULE|CLASS|HOSTILE_PATCH|OPEN'; enum $F verdict 'STEP_HOLDS|GAP'; enum $GP lens 'proof|break|rule|code|blindspot'
+  filled $I statement; filled $I adversary; filled $B pattern; filled $R quote; filled $U what; filled $GP what
+  col $I adversary | splitl | grep -v -x -E 'HOLDER|COMPONENT_OWNER|INSIDER|OUTSIDER|OPERATOR|UPSTREAM' | sort -u | head -3 > "$TMP/pa" || true
+  [ -s "$TMP/pa" ] && fail "enum $I:adversary (;-list of HOLDER COMPONENT_OWNER INSIDER OUTSIDER OPERATOR UPSTREAM): $(tr '\n' ' ' < "$TMP/pa")"
+  # the tree: every SUB leads up to a MAIN, every MAIN has two SUBs
+  cols $I inv_id parent > "$TMP/pmap"; col $I inv_id | sort -u > "$TMP/inv"
+  clean "$RD/$I" | awk -F'\t' 'NR>1{lv[$1]=$2; pa[$1]=$3} END{for(k in lv){ if(lv[k]=="MAIN"){ if(pa[k]!="-") print k" (a MAIN has parent -)"; continue }
+      if(!(pa[k] in lv)){ print k" (parent "pa[k]" unknown)"; continue }; x=k; d=0; while(d<40 && (x in lv) && lv[x]=="SUB"){ x=pa[x]; d++ }; if(!(x in lv) || lv[x]!="MAIN") print k" (does not lead up to a MAIN)"; nc[pa[k]]++ }
+    for(k in lv) if(lv[k]=="MAIN" && nc[k]+0<2) print k" (MAIN with "nc[k]+0" SUBs, needs 2)"}' > "$TMP/tree"
+  [ -s "$TMP/tree" ] && fail "invariant tree: $(head -4 "$TMP/tree" | tr '\n' ';')"
+  # floor: statements and patterns name mechanisms, never a file:line
+  { clean "$RD/$I" | awk -F'\t' 'NR>1 && $4 ~ /[A-Za-z0-9_\/.-]+\.[A-Za-z]+:[0-9]+/{print $1}'; clean "$RD/$B" | awk -F'\t' 'NR>1 && $5 ~ /[A-Za-z0-9_\/.-]+\.[A-Za-z]+:[0-9]+/{print $1}'; } | head -4 > "$TMP/fl"
+  [ -s "$TMP/fl" ] && fail "below the floor (an invariant statement or break pattern names a mechanism or pattern, never a file:line): $(tr '\n' ' ' < "$TMP/fl")"
+  # flows: every rank-4/5 flow and every used value kind sits under a MAIN
+  col $M/flows.tsv flow_id | sort -u > "$TMP/fids"; gap "invariant flows not in flows.tsv" "$TMP/fids" <(col $I flows | splitl)
+  clean "$RD/$I" | awk -F'\t' 'NR>1 && $2=="MAIN"{print $6}' | splitl | sort -u > "$TMP/mf"
+  cols $M/flows.tsv flow_id rank | awk -F'\t' '$2>=4{print $1}' > "$TMP/hi"; gap "rank-4/5 flows under no MAIN invariant (MAIN flows column)" "$TMP/mf" "$TMP/hi"
+  cols $M/flows.tsv flow_id value_kind | awk -F'\t' -v mf="$TMP/mf" 'BEGIN{while((getline l < mf)>0) m[l]=1} {a[$2]=1; if(m[$1]) c[$2]=1} END{for(k in a) if(!c[k]) print k}' > "$TMP/vk"
+  [ -s "$TMP/vk" ] && fail "value kinds with no MAIN invariant over a flow of that kind: $(tr '\n' ' ' < "$TMP/vk")"
+  for x in "$B:inv_id:break rows" "$R:inv_id:rules" "$F:inv_id:proof steps" "$GP:inv_id:gaps"; do IFS=: read -r f c l <<< "$x"; gap "$l on unknown invariants" "$TMP/inv" <(col "$f" "$c"); done
+  gap "code units on unknown invariants" "$TMP/inv" <(col $U inv_id | splitl)
+  # breaks: every rank-4/5 guard and every rule negated; every MAIN has a CLASS and a HOSTILE_PATCH row; every hunt has a result
+  col $R rule_id | sort -u > "$TMP/rid"
+  clean "$RD/$B" | awk -F'\t' 'NR>1 && $3=="NEGATE_GUARD"{print $4}' | sort -u > "$TMP/ng"; cites "NEGATE_GUARD site" < "$TMP/ng"
+  cols $M/flows.tsv rank guards | awk -F'\t' '$1>=4{print $2}' | splitl | grep -v -x NONE | sort -u > "$TMP/hig" || true
+  gap "rank-4/5 guards never negated (NEGATE_GUARD row, site = the guard line)" "$TMP/ng" "$TMP/hig"
+  clean "$RD/$B" | awk -F'\t' 'NR>1 && $3=="NEGATE_RULE"{print $4}' | sort -u > "$TMP/nr"
+  gap "NEGATE_RULE sites that are not a rule_id" "$TMP/rid" "$TMP/nr"; gap "rules never negated (NEGATE_RULE row, site = the rule_id)" "$TMP/nr" "$TMP/rid"
+  clean "$RD/$I" | awk -F'\t' 'NR>1{lv[$1]=$2; pa[$1]=$3} END{for(k in lv){x=k; d=0; while(d<40 && (x in lv) && lv[x]=="SUB"){x=pa[x]; d++}; print k"\t"x}}' > "$TMP/root"
+  for s in CLASS HOSTILE_PATCH; do clean "$RD/$B" | awk -F'\t' -v s=$s -v rf="$TMP/root" 'BEGIN{while((getline l < rf)>0){split(l,a,"\t"); r[a[1]]=a[2]}} NR>1 && $3==s{print r[$2]}' | sort -u > "$TMP/hp"
+    gap "MAIN invariants with no $s break row (on the MAIN or one of its SUBs)" "$TMP/hp" <(mains); done
+  clean "$RD/$B" | tail -n +2 | while IFS=$'\t' read -r id iv so st pt rs; do
+    case "$rs" in INSTANCE:*) is_cite "${rs#INSTANCE:}" || echo "$id INSTANCE site does not resolve";; NONE_FOUND:*) [ ${#rs} -ge 31 ] || echo "$id NONE_FOUND needs the variants, inputs and code tried";;
+      *) echo "$id result must be INSTANCE:<file:line> or NONE_FOUND:<what was tried>";; esac
+    case "$so" in NEGATE_GUARD|NEGATE_RULE) ;; *) [ "$st" = - ] || is_cite "$st" || echo "$id site must be - or a resolving file:line";; esac; done > "$TMP/br"
+  grep -q . "$TMP/br" && fail "breaks: $(head -4 "$TMP/br" | tr '\n' ';')"
+  # rules: sources resolve; a quote from a file is word for word (near the cited line); every C02 promise is a rule
+  col $M/promises.tsv promise_id | sort -u > "$TMP/prm"
+  clean "$RD/$R" | tail -n +2 | while IFS=$'\t' read -r id iv so qt; do
+    [ ${#qt} -ge 8 ] || { echo "$id quote too short"; continue; }
+    if [[ "$so" =~ ^https?:// ]]; then continue; fi; is_cite "$so" || { echo "$id source must be a resolving file:line or a URL"; continue; }
+    grep -qx -F -- "$id" "$TMP/prm" && continue
+    b="$(blob "${so%:*}" "$C")"; awk -v l="${so##*:}" -v q="$qt" 'function n(s){gsub(/[ \t]+/," ",s); return s} NR>=l-6 && NR<=l+6{s=$0; sub(/^[ \t]*(\/\/+|#+|\*+|\/\*+|--|;+|<!--)?[ \t]*/,"",s); w=w" "s} END{exit !(index(n(w), n(q))>0)}' "$b" || echo "$id quote is not word for word within 6 lines of $so"
+  done > "$TMP/rl"; grep -q . "$TMP/rl" && fail "rules: $(head -4 "$TMP/rl" | tr '\n' ';')"
+  gap "C02 promises with no rule (rule_id = the promise_id)" "$TMP/rid" "$TMP/prm"
+  # code: units exist, were read whole, and cover every function with a rank-4/5 sink or guard
+  col $U unit | while IFS= read -r u; do f="${u%%::*}"; fn="${u##*::}"; [ "$u" != "$f" ] && [ -n "$fn" ] || { echo "$u (unit = file::func)"; continue; }
+    [ -n "$(blob "$f" "$C")" ] || { echo "$u (file not in TARGET_COMMIT)"; continue; }; [ "$fn" = _TOP ] || has_func "$u" || echo "$u (no such function at TARGET_COMMIT)"; done > "$TMP/un"
+  grep -q . "$TMP/un" && fail "code units: $(head -4 "$TMP/un" | tr '\n' ';')"
+  clean "$RD/$M/flows.tsv" | awk -F'\t' 'NR==1{for(i=1;i<=NF;i++) h[$i]=i; next} $h["rank"]>=4{print $h["sinks"]";"$h["guards"]}' | splitl | fnl > "$TMP/hiu"
+  gap "functions holding a rank-4/5 sink or guard that are not code units" <(col $U unit) "$TMP/hiu"
+  awk -v c="$C" '$1=="V2-READ" && $2==c{print $3}' "$RD/reads.log" 2>/dev/null | sort -u > "$TMP/rd"; gap "code-unit files never read whole (v2gate.sh read <file>)" "$TMP/rd" <(col $U unit | sed 's/::.*//' | sort -u)
+  # proofs: every invariant argued; a parent also argues its children together; every step names the code and what the value is tied to
+  clean "$RD/$F" | tail -n +2 | while IFS=$'\t' read -r iv sp cl st ag vd; do
+    [[ "$sp" =~ ^[0-9]+$ ]] || echo "$iv step [$sp] must be a number"
+    if [[ "$cl" =~ ^CHILDREN:\ ?.{8,} ]]; then [ "$st" = - ] || is_cite "$st" || echo "$iv/$sp site"; continue; fi
+    [ ${#cl} -ge 8 ] || echo "$iv/$sp claim empty"; is_cite "$st" || echo "$iv/$sp site must resolve (the code that does this step)"
+    is_cite "$ag" || grep -qx -F -- "$ag" "$TMP/rid" || [[ "$ag" =~ ^(STATE|CONFIG|INPUT|CONST|SIGNED):.{3,} ]] || echo "$iv/$sp against must be a resolving file:line, a rule_id or STATE: CONFIG: INPUT: CONST: SIGNED:<name>"
+  done > "$TMP/pf"; grep -q . "$TMP/pf" && fail "proof steps: $(head -4 "$TMP/pf" | tr '\n' ';')"
+  clean "$RD/$F" | awk -F'\t' 'NR>1{print $1"/"$2}' | sort | uniq -d | head -3 > "$TMP/pd"; [ -s "$TMP/pd" ] && fail "duplicate proof steps: $(tr '\n' ' ' < "$TMP/pd")"
+  clean "$RD/$I" | awk -F'\t' 'NR>1 && $3!="-"{print $3}' | sort -u > "$TMP/par"
+  gap "invariants with children and no 'CHILDREN: <why they give the parent>' step" <(clean "$RD/$F" | awk -F'\t' 'NR>1 && $3 ~ /^CHILDREN:/{print $1}') "$TMP/par"
+  gap "leaf invariants no code unit enforces (code.tsv inv_id)" <(col $U inv_id | splitl) <(minus "$TMP/inv" "$TMP/par")
+  gap "leaf invariants with no break row" <(col $B inv_id) <(minus "$TMP/inv" "$TMP/par")
+  gap "leaf invariants with no code step in proofs.tsv" <(clean "$RD/$F" | awk -F'\t' 'NR>1 && $3 !~ /^CHILDREN:/{print $1}') <(minus "$TMP/inv" "$TMP/par")
+  # gaps: every GAP step and every INSTANCE is a gap; gap sites resolve
+  clean "$RD/$GP" | awk -F'\t' 'NR>1{print $2"\t"$3"\t"$4}' | sort -u > "$TMP/gk"
+  gap "GAP proof steps with no gaps.tsv row (same inv_id, lens proof, same site)" "$TMP/gk" <(clean "$RD/$F" | awk -F'\t' 'NR>1 && $6=="GAP"{print $1"\tproof\t"$4}')
+  gap "INSTANCE results with no gaps.tsv row (same inv_id, lens break, site = the instance)" "$TMP/gk" <(clean "$RD/$B" | awk -F'\t' 'NR>1 && $6 ~ /^INSTANCE:/{sub(/^INSTANCE:/,"",$6); print $2"\tbreak\t"$6}')
+  col $GP site | while IFS= read -r s; do [ "$s" = - ] || is_cite "$s" || grep -qx -F -- "$s" "$TMP/rid" || echo "$s"; done > "$TMP/gs"
+  [ -s "$TMP/gs" ] && fail "gap sites must be a resolving file:line, a rule_id or -: $(head -3 "$TMP/gs" | tr '\n' ' ')"
+  # passes: every item of every list has an AUDITED readback in its lens; batches of 1 to 3; never a parent with its own child
+  for lens in proof break rule code; do props_items $lens > "$TMP/it.$lens"; : > "$TMP/aud.$lens"
+    for rf in "$RD/$P/runs/$lens"/*.md; do [ -e "$rf" ] || continue
+      tr -d '\r' < "$rf" | awk -v F="$lens/$(basename "$rf")" -v itf="$TMP/it.$lens" 'BEGIN{while((getline l < itf)>0){i=index(l,"\t"); t[substr(l,1,i-1)]=substr(l,i+1)}}
+        function n(s){gsub(/[ \t]+/," ",s); sub(/^ /,"",s); sub(/ $/,"",s); return tolower(s)}
+        /^AUDITED /{ id=$2; if(!(id in t)){print "BAD\t"F" AUDITED "id" is not an item of this list"; next}
+          p=$0; sub(/^AUDITED [^ ]+ \(/,"",p); if(p==$0 || p !~ /\)[ \t]*$/){print "BAD\t"F" AUDITED "id" needs the readback (<item text>)"; next}; sub(/\)[ \t]*$/,"",p)
+          if(index(n(p), substr(n(t[id]),1,16))!=1){print "BAD\t"F" readback for "id" does not match its item text"; next}; print "AUD\t"id; b[id]=1; next}
+        /^DEFERRED /{ id=$2; if(!(id in t)){print "BAD\t"F" DEFERRED "id" is not an item of this list"; next}; r=$0; sub(/^DEFERRED [^ ]+[ \t]*/,"",r); if(length(r)<8) print "BAD\t"F" DEFERRED "id" needs a reason"; b[id]=1}
+        END{c=0; for(k in b){c++; print "IN\t"F"\t"k}; if(c==0) print "BAD\t"F" has no AUDITED or DEFERRED line"; if(c>3) print "BAD\t"F" batch of "c" items (1 to 3)"}' >> "$TMP/aud.$lens"; done
+    grep '^BAD' "$TMP/aud.$lens" | cut -f2 | head -4 > "$TMP/bad" || true; [ -s "$TMP/bad" ] && fail "props/runs: $(tr '\n' ';' < "$TMP/bad")"
+    gap "$lens items with no AUDITED readback line in props/runs/$lens/" <(awk -F'\t' '$1=="AUD"{print $2}' "$TMP/aud.$lens") <(cut -f1 "$TMP/it.$lens"); done
+  awk -F'\t' '$1=="IN"{print $2"\t"$3}' "$TMP/aud.proof" | awk -F'\t' -v pm="$TMP/pmap" 'BEGIN{while((getline l < pm)>0){split(l,a,"\t"); pa[a[1]]=a[2]}} {s[$1"\t"$2]=1; f[NR]=$1; d[NR]=$2} END{for(i=1;i<=NR;i++) if((f[i]"\t"pa[d[i]]) in s) print f[i]": "d[i]" with its parent "pa[d[i]]}' > "$TMP/pc"
+  [ -s "$TMP/pc" ] && fail "a parent and its own child in one batch (audit them apart): $(head -3 "$TMP/pc" | tr '\n' ';')"
+  # rounds: the last round matches the lists; stop only when a round adds fewer than 3 rows, or after round 3
+  clean "$RD/$P/rounds.tsv" | awk -F'\t' -v a="$(body "$RD/$R" | wc -l)" -v b="$(body "$RD/$I" | wc -l)" -v c="$(body "$RD/$U" | wc -l)" -v d="$(body "$RD/$B" | wc -l)" 'NR==1{next}
+    {k++; if($1!=k) e="rounds are numbered 1, 2, 3 in order"; t[k]=$2+$3+$4+$5; r=$2; i=$3; u=$4; x=$5}
+    END{ if(k==0){print "no round rows"; exit}; if(e!="") print e; if(k>3) print "at most 3 rounds"
+      if(r!=a||i!=b||u!=c||x!=d) print "last round ("r" "i" "u" "x") differs from the lists now ("a" "b" "c" "d")"
+      if(k<3 && t[k]-t[k-1]>=3) print "round "k" added "t[k]-t[k-1]" rows: run another round"}' > "$TMP/rnd"
+  [ -s "$TMP/rnd" ] && fail "rounds.tsv: $(tr '\n' ';' < "$TMP/rnd")"
+  check_blindspots $P/blindspots.md
+  grep -E '^FILED ' "$RD/$P/logsweep.md" | awk '{print $2}' > "$TMP/ls" || true; gap "logsweep FILED ids not in gaps.tsv" <(col $GP gap_id) "$TMP/ls"
+  grep -q -E '^(FILED [^ ]+|NOTHING: .{8,})' "$RD/$P/logsweep.md" || fail "logsweep.md needs FILED <gap_id> lines or 'NOTHING: <why>' after re-reading every run log"; :; }
 
 g_C03(){ need council/s1-rows.tsv council/s1-seat-A.md council/s1-seat-B.md council/s1-seat-C.md council/s1-seat-D.md council/s1-grid.md || return
   local f=council/s1-rows.tsv; hdr $f $'hyp_id\tseat\tseed\tflow_id\tcolumn\tsite\tlaw\ta_ref\treach_mode\tguard_evaded' || return; uniq_col $f hyp_id
@@ -689,7 +801,8 @@ g_C04(){ need dispatch.tsv routing.tsv || return; check_dispatch_file dispatch.t
   gap "hypotheses not dispatched" <(col dispatch.tsv row_id) <(col council/s1-rows.tsv hyp_id)
   clean "$RD/$M/grid.tsv" | awk -F'\t' 'NR>1 && $3=="OPEN"{print $1"/"$2}' > "$TMP/open"; gap "OPEN grid cells not dispatched" <(col dispatch.tsv row_id) "$TMP/open"
   clean "$RD/static-triage.tsv" | awk -F'\t' 'NR>1 && $2=="DISPATCH"{print $1}' > "$TMP/sd"; gap "static hits marked DISPATCH but not dispatched" <(col dispatch.tsv row_id) "$TMP/sd"
-  [ -s "$RD/$M/MINED.tsv" ] && gap "live-mined violations not dispatched (kind MINED)" <(clean "$RD/dispatch.tsv" | awk -F'\t' 'NR>1 && $2=="MINED"{print $1}') <(body "$RD/$M/MINED.tsv" | awk -F'\t' '$4=="VIOLATED_LIVE"{print $1}')
+  gap "invariant-proof gaps not dispatched (kind PROP, row_id = gap_id)" <(in_dispatch PROP) <(col props/gaps.tsv gap_id)
+  [ -s "$RD/$M/mined-results.tsv" ] && gap "live-mined violations not dispatched (kind MINED)" <(clean "$RD/dispatch.tsv" | awk -F'\t' 'NR>1 && $2=="MINED"{print $1}') <(body "$RD/$M/mined-results.tsv" | awk -F'\t' '$4=="VIOLATED_LIVE"{print $1}')
   cols $M/flows.tsv rank guards | awk -F'\t' '$1>=4{print $2}' | splitl | grep -v -x NONE | sort -u > "$TMP/hig"
   gap "rank-4/5 flow guards not dispatched (kind GUARD, row_id = the guard line; its run's mutant must break that line)" <(clean "$RD/dispatch.tsv" | awk -F'\t' 'NR>1 && $2=="GUARD"{print $1}') "$TMP/hig"
   if [ -s "$RD/$M/idsrc.tsv" ]; then clean "$RD/$M/idsrc.tsv" | awk -F'\t' 'NR>1 && $2!="NONE" && ($5!~/^(SIGNATURE|ENGINE_FIXED)$/ || $6=="CARRIED"){print $4}' | sort -u > "$TMP/irisk"
@@ -829,6 +942,11 @@ g_C08(){ need council/s2-rows.tsv council/s2-seat-A.md council/s2-seat-B.md coun
       printf '%s\n' $top | while IFS= read -r t; do has_tok "$t" "$RD/council/beat-the-auditor.md" && echo ok; done | grep -q ok || fail "beat-the-auditor.md does not name a top-rank flow ($(echo $top))"
       grep -q -E '^(MISSED|COMPLETE): .{8,}' "$RD/council/beat-the-auditor.md" || fail "beat-the-auditor.md needs MISSED: <mechanism> lines (each also an s2 NEW row) or COMPLETE: <why the last audit is complete on this flow>"
       grep -o -E '^MISSED: .*' "$RD/council/beat-the-auditor.md" | grep -o -E 'S2-[A-Za-z0-9_-]+' | sort -u > "$TMP/bm"; grep -q '^MISSED:' "$RD/council/beat-the-auditor.md" && { [ -s "$TMP/bm" ] || fail "beat-the-auditor MISSED lines must name their s2 row (S2-<id>)"; gap "beat-the-auditor MISSED rows not in s2-rows.tsv" <(col council/s2-rows.tsv s2_id) "$TMP/bm"; }; fi; fi
+  # blindspot pass with all the data: every MAIN invariant walked, every new hole a gap dispatched in dispatch-C08.tsv
+  if need council/blindspots.md council/blindspot-gaps.tsv; then check_blindspots council/blindspots.md
+    if hdr council/blindspot-gaps.tsv $'gap_id\tinv_id\tlens\tsite\twhat'; then enum council/blindspot-gaps.tsv lens blindspot; filled council/blindspot-gaps.tsv what
+      gap "blindspot gaps on unknown invariants" <(col props/invariants.tsv inv_id) <(col council/blindspot-gaps.tsv inv_id)
+      gap "blindspot gaps not dispatched (kind PROP in dispatch-C08.tsv)" <(clean "$RD/dispatch-C08.tsv" 2>/dev/null | awk -F'\t' 'NR>1 && $2=="PROP"{print $1}') <(col council/blindspot-gaps.tsv gap_id); fi; fi
   [ "$(kv COUNCIL_AGENTS)" = YES ] && need council/s2-workflow-run.txt; :; }
 
 g_C09(){ need deviation.tsv combos.tsv || return
@@ -956,7 +1074,9 @@ g_C12(){ need ledger.tsv || return; do_verdicts
       awk '/^V2-SEARCH-COMMIT /{c=$2; k=0; inh=0} /^V2-SEARCH-HITS /{inh=1; next} inh{H[++k]=$0} END{print "C\t"c; for(i=1;i<=k;i++) print H[i]}' "$RD/$d/siblings.txt" > "$TMP/sb"
       [ "$(head -1 "$TMP/sb" | cut -f2)" = "$C" ] || fail "$id siblings.txt was not written by 'v2gate.sh search adj/$id/siblings <regex>' at TARGET_COMMIT"
       tail -n +2 "$TMP/sb" | cut -d: -f1,2 | sort -u > "$TMP/sbh"; grep -qx -F "$st" "$TMP/sbh" || fail "$id SWEEP-OR-FAIL: the sibling regex does not flag the finding's own site $st (it would miss the bug itself)"
-      enum "$d/siblings.tsv" disposition 'SELF|LEDGER:.+|NOT_SAME:.{8,}'; gap "$id sibling hits not triaged" <(col "$d/siblings.tsv" hit) "$TMP/sbh"
+      enum "$d/siblings.tsv" disposition 'SELF|LEDGER:.+|NOT_SAME:.{8,}|SAFE:.{8,}|BY_DESIGN:.{8,}|TEST_ONLY:.{4,}'; gap "$id sibling hits not triaged" <(col "$d/siblings.tsv" hit) "$TMP/sbh"
+      { grep -q -E '^# CONSTRUCT: .{8,}' "$RD/$d/siblings.tsv" && grep -q -E '^# QUESTION: .{8,}' "$RD/$d/siblings.tsv"; } || fail "$id siblings.tsv needs '# CONSTRUCT: <the root-cause construct>' and '# QUESTION: <what every site must answer>' lines"
+      clean "$RD/$d/siblings.tsv" | awk -F'\t' -v s="$st" 'NR>1 && $1==s && $2!="SELF"{f=1} END{exit !f}' && fail "$id CALIBRATION: the sweep does not mark the finding's own site $st SELF (the construct or question is wrong)"
       clean "$RD/$d/siblings.tsv" | awk -F'\t' 'NR>1 && $2 ~ /^LEDGER:/{print substr($2,8)}' > "$TMP/sbl"; gap "$id sibling LEDGER ids unknown" <(col ledger.tsv id) "$TMP/sbl"; fi
     if [ "$MODE" = EXTERNAL ]; then local us; us="$(q usage)"; { [[ "$us" =~ ^live/[A-Za-z0-9_.-]+\.tsv$ ]] && lv_check "$us" >/dev/null && [ "$(tail -n +3 "$RD/$us" | grep -c .)" -gt 0 ]; } || fail "$id EXTERNAL: usage must be a live pull (live/<name>.tsv) showing the flow is really used on-chain"; fi
   done < "$TMP/viol"
@@ -1015,7 +1135,12 @@ do_report(){ do_verdicts; local o="$RD/coverage.md"
     { cat "$TMP/r1"; clean "$RD/council/s2-rows.tsv" | awk -F'\t' 'NR>1{print $5}' | splitl | fnl; } | sort -u > "$TMP/r2"
     clean "$RD/ledger.tsv" | awk -F'\t' 'NR>1 && ($8=="HOLDS"||$8=="VIOLATED"){print $4";"$5}' | splitl | fnl > "$TMP/r3"
     for x in "model (forced at C02):r0" "stage 1 plans:r1" "stage 1+2 plans:r2" "decided by a run:r3"; do echo "- ${x%%:*}: OPEN/ACK $(recall "$TMP/${x##*:}" 'OPEN|ACK'), FIXED $(recall "$TMP/${x##*:}" FIXED)"; done
-    [ -s "$RD/model/MINED.tsv" ] && { echo; echo "## Live-mined properties (NO_READ_API rows need a node DB read: owner OK)"; body "$RD/model/MINED.tsv" | awk -F'\t' '{print "- "$1" "$2" rows="$3" "$4": "$5}'; }
+    [ -s "$RD/model/mined-results.tsv" ] && { echo; echo "## Live-mined properties (NO_READ_API rows need a node DB read: owner OK)"; body "$RD/model/mined-results.tsv" | awk -F'\t' '{print "- "$1" "$2" rows="$3" "$4": "$5}'; }
+    if [ -s "$RD/props/invariants.tsv" ]; then echo; echo "## Critical invariants (C02P)"
+      echo "- invariants: MAIN $(body "$RD/props/invariants.tsv" | awk -F'\t' '$2=="MAIN"' | wc -l), SUB $(body "$RD/props/invariants.tsv" | awk -F'\t' '$2=="SUB"' | wc -l); rules $(body "$RD/props/rules.tsv" | wc -l); code units $(body "$RD/props/code.tsv" | wc -l)"
+      echo "- break rows by source: $(body "$RD/props/breaks.tsv" | cut -f3 | sort | uniq -c | awk '{printf "%s=%s ", $2, $1}'); INSTANCE $(body "$RD/props/breaks.tsv" | awk -F'\t' '$6 ~ /^INSTANCE:/' | wc -l), NONE_FOUND $(body "$RD/props/breaks.tsv" | awk -F'\t' '$6 ~ /^NONE_FOUND:/' | wc -l)"
+      echo "- proof steps $(body "$RD/props/proofs.tsv" | wc -l), GAP $(body "$RD/props/proofs.tsv" | awk -F'\t' '$6=="GAP"' | wc -l); rounds $(body "$RD/props/rounds.tsv" | wc -l)"
+      echo "- gaps (C02P and C08 blindspot) by run verdict:"; { body "$RD/props/gaps.tsv"; body "$RD/council/blindspot-gaps.tsv" 2>/dev/null; } | cut -f1 | while IFS= read -r g; do r="$(dispatch_all | awk -F'\t' -v g="$g" '$1==g{print $4}')"; v="$(V "$r")"; echo "${v:-NO_RUN}"; done | sort | uniq -c | awk '{print "  - "$2": "$1}'; fi
     echo; echo "## Excluded keys by reason (owner: read these)"; body "$RD/model/exclusions.tsv" | awk -F'\t' '{print $1" "$3}' | sort | uniq -c | awk '{print "- "$2" "$3": "$1}'
     echo; echo "## Static hits triaged NOT_VALUE_PATH: $(body "$RD/static-triage.tsv" | grep -c 'NOT_VALUE_PATH')"; echo "## Sweep hits NOT_VALUE_PATH: $(body "$RD/sweeps-triage.tsv" 2>/dev/null | grep -c 'NOT_VALUE_PATH')"
     echo; echo "## Tests written for this run vs pre-existing"; for f in "$RD"/runs/*.run; do [ -e "$f" ] || continue; case "$(rk "$(basename "$f" .run)" test_file)" in /*) echo pre-existing;; "") echo none;; *) echo new;; esac; done | sort | uniq -c | awk '{print "- "$2": "$1}'
@@ -1034,7 +1159,7 @@ do_ctx(){ local n="${1:-}"; [[ "$n" =~ ^[0-9]+$ ]] || { echo "usage: v2gate.sh <
 do_fixcheck(){ local F out src id v l was now why ex fx n c lane rel setup u
   # sealed = C13 passed and every card lock and the completion hash still verify (nothing in the run changed since it was gated)
   [ "$(awk -F'\t' '$2=="C13"{s=$3} END{print s}' "$RD/gate-log.tsv" 2>/dev/null)" = PASS ] && (cd "$RD" && sha256sum --quiet -c COMPLETION.sha256 >/dev/null 2>&1) || { echo "FAIL fixcheck: run not sealed (C13 must pass and COMPLETION.sha256 must verify)"; exit 1; }
-  for c in $CARDS; do [ -s "$RD/locks/$c.sha256" ] && { grep -q '^EMPTY ' "$RD/locks/$c.sha256" || (cd "$RD" && sha256sum --quiet -c "locks/$c.sha256" >/dev/null 2>&1); } || { echo "FAIL fixcheck: run not sealed ($c lock missing or no longer verifies)"; exit 1; }; done
+  for c in $CARDS; do [ "$c" = C02P ] && ! grep -q '^## Critical invariants (C02P)' "$RD/coverage.md" 2>/dev/null && { echo "note: run sealed before C02P existed"; continue; }; [ -s "$RD/locks/$c.sha256" ] && { grep -q '^EMPTY ' "$RD/locks/$c.sha256" || (cd "$RD" && sha256sum --quiet -c "locks/$c.sha256" >/dev/null 2>&1); } || { echo "FAIL fixcheck: run not sealed ($c lock missing or no longer verifies)"; exit 1; }; done
   F="$(git -C "$REPO" rev-parse --verify -q "${1:?fix commit}^{commit}")" || { echo "FAIL fixcheck: $1 is not a commit in $REPO (fetch it first)"; exit 1; }
   [ "$F" != "$C" ] && git -C "$REPO" merge-base --is-ancestor "$C" "$F" || { echo "FAIL fixcheck: $F must be a later commit that has TARGET_COMMIT ${C:0:12} as ancestor"; exit 1; }
   out="$RD/fixcheck/${F:0:12}"; src="$out/src"; rm -rf "$out"; mkdir -p "$out/logs"
@@ -1088,7 +1213,7 @@ case "$CMD" in
   verdicts) do_verdicts; cat "$RD/runs/VERDICTS.tsv"; exit;;
   report) do_report; exit;;
   status) [ -s "$RD/gate-log.tsv" ] && awk -F'\t' '{l[$2]=$0} END{for(k in l) print l[k]}' "$RD/gate-log.tsv" | sort -k2; ls "$RD/locks" 2>/dev/null; exit;;
-  C0[0-9]|C1[0-3]) :;;
+  C0[0-9]|C02P|C1[0-3]) :;;
   *) echo "unknown command $CMD"; exit 2;;
 esac
 [ "$CMD" = C00 ] || [ -n "$C" ] || { echo "FAIL $CMD RUN.env missing TARGET_COMMIT"; exit 2; }
