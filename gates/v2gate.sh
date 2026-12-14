@@ -56,8 +56,13 @@ filled(){ local bad; bad="$(col "$1" "$2" | awk '$0=="" || $0=="-" {print NR}' |
 uniq_col(){ local d; d="$(col "$1" "$2" | sort | uniq -d | head -5 | tr '\n' ' ')"; [ -z "$d" ] || fail "duplicate $1:$2: $d"; }
 splitl(){ tr ';' '\n' | sed 's/^ *//;s/ *$//' | grep -v -e '^$' -e '^-$' || true; }
 minus(){ comm -23 <(sort -u "$1") <(sort -u "$2"); }
+# owner escape MODEL_GAP <component | flow/cell>: in C02 only, drop gap items of that component (path, "comp:", "comp>", ">comp") or that exact item; printed as a note and under Escapes used
+mgap_drop(){ local in="$TMP/mgin"; cat > "$in"; if [ "$CARD" != C02 ] || [ ! -s "$RD/escapes.tsv" ]; then cat "$in"; return; fi
+  clean "$RD/escapes.tsv" | awk -F'\t' 'NR>1 && $1=="MODEL_GAP" && $4 ~ /^OWNER-OK 20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]/{print $2}' > "$TMP/mgk"; [ -s "$TMP/mgk" ] || { cat "$in"; return; }
+  comp_of < "$in" | paste "$in" - | awk -F'\t' -v kf="$TMP/mgk" -v nf="$TMP/mgn" 'BEGIN{while((getline l < kf)>0) k[l]=1}
+    {c=$NF; s=$0; sub(/\t[^\t]*$/,"",s); d=(c in k) || (s in k); for(x in k) if(index(s,x":")==1 || index(s,x">")==1 || index(s,">"x)) d=1; if(d) print s >> nf; else print s}'; }
 gap(){ # label have-file want-file : every line of want must be in have
-  local m; m="$(minus "$3" "$2")"; [ -z "$m" ] || fail "$1: $(printf '%s\n' "$m" | wc -l) missing, e.g. $(printf '%s\n' "$m" | head -4 | tr '\n' ' ')"; }
+  local m; m="$(minus "$3" "$2" | mgap_drop)"; [ -z "$m" ] || fail "$1: $(printf '%s\n' "$m" | wc -l) missing, e.g. $(printf '%s\n' "$m" | head -4 | tr '\n' ' ')"; }
 # whole-token match of an id inside a file (an id must never match as a prefix: L1 vs L18)
 has_tok(){ local re; re="$(printf '%s' "$1" | sed 's/[][\.*^$/+?(){}|]/\\&/g')"; grep -q -E "(^|[^A-Za-z0-9_])${re}([^A-Za-z0-9_]|\$)" "$2"; }
 esc(){ clean "$RD/escapes.tsv" | awk -F'\t' -v g="$1" -v k="$2" 'NR>1 && $1==g && $2==k && $4 ~ /^OWNER-OK 20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]/{f=1} END{exit !f}'; }
@@ -536,7 +541,7 @@ g_C02(){ need $M/components.tsv $M/flows.tsv $M/grid.tsv $M/ids.tsv $M/promises.
         ($2 in m){print $1"\t"m[$2]} $2=="SIGNATURE"||$2=="WEAK_SIGNATURE"{print $1"\tDELEGATED"}' "$TMP/gctl" | sort -u > "$TMP/wantp"
       clean "$RD/$CL" | awk -F'\t' 'NR>1{print $1"\t"$2}' | sort -u > "$TMP/havep"
       gap "CALLERS: caller paths the trusted sources imply with no row (guard / path)" "$TMP/havep" "$TMP/wantp"
-      awk -F'\t' '$2=="EXTERNAL"{print $1}' "$TMP/gctl" | sort -u | while IFS= read -r g; do awk -F'\t' -v g="$g" '$1==g && ($2=="RPC"||$2=="PEER"){f=1} END{exit !f}' "$TMP/havep" || echo "$g"; done > "$TMP/gext"
+      awk -F'\t' '$2=="EXTERNAL"{print $1}' "$TMP/gctl" | sort -u | while IFS= read -r g; do awk -F'\t' -v g="$g" '$1==g && ($2=="RPC"||$2=="PEER"){f=1} END{exit !f}' "$TMP/havep" || echo "$g"; done | mgap_drop > "$TMP/gext"
       [ -s "$TMP/gext" ] && fail "CALLERS: EXTERNAL sources with no RPC or PEER caller row: $(head -3 "$TMP/gext" | tr '\n' ' ')"
       local mcc; mcc="$(kv MAINNET_COMMIT)"
       clean "$RD/$CL" | tail -n +2 | while IFS=$'\t' read -r g pth wm co ev; do [ "$co" = NO ] || continue; local nc=0 nl=0 x
@@ -563,7 +568,7 @@ g_C02(){ need $M/components.tsv $M/flows.tsv $M/grid.tsv $M/ids.tsv $M/promises.
       cat["VALUE"]="VALUE"; cat["ECONOMIC"]="VALUE"; cat["ORDER"]="ORDER"; cat["TIMING"]="ORDER"; cat["SHARED_STATE"]="ORDER"; cat["TRUST"]="TRUST"; cat["CRYPTO"]="TRUST"; cat["CONFIG"]="TRUST"
       cat["STATE_SPACE"]="STATE_SPACE"; cat["INPUT_SHAPE"]="STATE_SPACE"; cat["LIFECYCLE"]="LIFECYCLE"; cat["SIDE_EFFECT"]="SIDE_EFFECT"}
     NR>1{for(c in h) if($3==c || index(sc[$3]," "c" ") || index(dc[$3]," "c" ")){n[c]++; got[c"|"cat[$2]]=1}}
-    END{for(c in h){ if(n[c]+0<6 && !na[c":FLOOR"]) print c": "n[c]+0" assumptions (floor 6)"; split("VALUE ORDER TRUST STATE_SPACE LIFECYCLE SIDE_EFFECT",k," "); for(i=1;i<=6;i++) if(!got[c"|"k[i]] && !na[c":"k[i]]) print c": no "k[i]" assumption"}}' | sort | head -6 > "$TMP/afl"
+    END{for(c in h){ if(n[c]+0<6 && !na[c":FLOOR"]) print c": "n[c]+0" assumptions (floor 6)"; split("VALUE ORDER TRUST STATE_SPACE LIFECYCLE SIDE_EFFECT",k," "); for(i=1;i<=6;i++) if(!got[c"|"k[i]] && !na[c":"k[i]]) print c": no "k[i]" assumption"}}' | sort | mgap_drop | head -6 > "$TMP/afl"
   [ -s "$TMP/afl" ] && fail "ASSUMPTION FLOOR (rank-4/5 components: >= 6 target-peculiar assumptions, one per category, or an NA line): $(tr '\n' ';' < "$TMP/afl")"
   # --- seams: every non-trivial seam (value crosses, attacker input or a runtime boundary) carries a trust assumption; a cross-runtime seam carries a TRUST one (what the receiver re-authenticates)
   gap "seams with value, attacker input or a runtime crossing that no assumption is sourced from" <(col $A source) <(clean "$RD/$M/seams.tsv" | awk -F'\t' 'NR>1 && ($6=="Y"||$7=="Y"||$9=="Y"){print $1}')
@@ -1221,4 +1226,5 @@ esac
 check_locks "$CMD"
 [ "$CMD" = C00 ] || { [ "$(catalog_sha)" = "$(cat "$RD/catalog.sha256" 2>/dev/null)" ] || fail "CATALOG DRIFT: reference/ changed since C00 pinned it (a run audits against one catalog; restore it, or re-run from C00)"; }
 "g_$CMD"
+[ -s "$TMP/mgn" ] && echo "note: MODEL_GAP owner escape: $(sort -u "$TMP/mgn" | wc -l) model items exempt for $(paste -sd' ' "$TMP/mgk")"
 if [ "$FAILS" -eq 0 ]; then write_lock "$CMD"; glog PASS; echo "PASS $CMD"; exit 0; else glog FAIL; echo "FAIL $CMD ($FAILS)"; exit 1; fi
