@@ -814,6 +814,20 @@ Agent: W2-A4 | Parents covered: E2, E3 | Version: v2 (B3 build pass)
 
 ---
 
+### E3.11 — Working Copy Aliases the Signed Original (Shared Slice / Map / Reference)
+
+- **Finds:** A handler copies a struct built from the signed or trusted envelope (signer list, caller, height), then decodes attacker-controlled payload into that copy. The copy shares its backing array, map or object with the original, so the decode writes through into the signed envelope. Restoring or discarding the copy afterwards does not undo it. Every later reader of the envelope (sequence or nonce key, dedup key, stored record, fee payer) now sees attacker data: another account's sequence moves (backwards with a plain overwrite, which re-opens its old signed txs to replay), a replay guard is keyed on the wrong account, or a record names the wrong signer.
+- **Where / trigger:** Go: `copy.Field = original.Field` for a slice or map, then `Unmarshal` / `Decode` into `&copy` (decoders reuse an existing slice's backing array). JS/TS: spread or assignment that keeps nested arrays or objects shared, then a parser or `Object.assign` fills them. Solidity: a `storage` reference where a `memory` copy was meant. Rust: rare under the borrow rules; look at `unsafe`, `Rc<RefCell<_>>` and shared `Arc<Mutex<_>>` working copies.
+- **Edge angle:** A fix for payload-injected signer spoofing often restores the working copy from a clean clone after decoding. That closes the reader the report named (the op's auth check) and leaves the envelope rewritten for every other reader. A clean clone in the fix shows the authors knew about sharing; check the copy that is decoded into, not only the one restored from.
+- **Detection steps:**
+  1. List every decode of outside data into a struct pre-filled with trusted context (the INJECT sweep hits).
+  2. For each pre-filled field that is a slice, map, pointer or object: is it taken from the signed envelope by assignment rather than by clone?
+  3. If so, after the decode, read the envelope field back: is it still what was signed?
+  4. List every reader of that envelope field (sequence or nonce key, dedup key, record, payer, fee) and ask what each does with attacker data. Is any sequence write a plain overwrite that can move it backwards?
+- **RUN-IT (PoC):** Submit a signed tx whose payload carries the trusted-context key naming another account. Against a control without that key, assert: the signer's own sequence advances by one, the other account's sequence and balances do not change, the stored record names the real signer. Then re-submit an older signed tx of the other account (original bytes and a re-encoding): both must be refused.
+
+---
+
 ## Cross-Cutting Notes
 
 1. **E2 ↔ E3 overlap:** The Euler donateToReserves bug is simultaneously an E2 finding (whitepaper invariant `healthScore >= 1` violated by post-audit code) and an E3 finding (health check NOT run after collateral reduction — partial update omission). For any finding that fits both, file under the dimension where the evidence is strongest/cleanest.

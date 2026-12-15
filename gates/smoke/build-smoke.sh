@@ -320,6 +320,48 @@ printf 'secret\tcomp\tstorage\tperms\tinputs\tnative\nrelayer-key\tcore\tENV\t-\
 gate read ledger/ledger.go ledger/handler.go >/dev/null
 gate C02 >/dev/null
 
+# ---------- C02P: critical invariants, four lists, proofs, gaps ----------
+mkdir -p props/runs/proof props/runs/break props/runs/rule props/runs/code
+cat > props/invariants.tsv <<EOF
+inv_id	level	parent	statement	adversary	flows
+I1	MAIN	-	value is never created, destroyed or moved without its owner's authority	HOLDER;OUTSIDER;OPERATOR	DEP;XFER;WD;JOIN;REQ;SET
+S1	SUB	I1	authority binding: only the owner's own signature debits a balance	OUTSIDER	XFER;WD
+S2	SUB	I1	conservation and single use: every debit has one equal credit or one payout per id	HOLDER	XFER;WD
+EOF
+cat > props/proofs.tsv <<EOF
+inv_id	step	claim	site	against	verdict
+I1	1	CHILDREN: authority binding plus conservation leave no unauthorized move and no mint	-	-	STEP_HOLDS
+S1	1	Transfer debits from for any caller	$X1	INPUT:the signer (caller)	GAP
+S1	2	Withdraw debits only who, which the handler passes from the signer	$WD1	$WIS	STEP_HOLDS
+S2	1	Transfer credits to exactly what it debits from	$X2	$X1	STEP_HOLDS
+S2	2	Withdraw marks the id used before a second call can pay	$WDP	$GW	STEP_HOLDS
+EOF
+cat > props/breaks.tsv <<EOF
+brk_id	inv_id	source	site	pattern	result
+B1	S1	NEGATE_GUARD	$GT	a funds check stands in for an owner check	INSTANCE:$X1
+B2	S2	NEGATE_GUARD	$GW	the replay mark is checked after the debit or not at all	NONE_FOUND:mark checked first in Withdraw; tried two calls with one id and a failing second call
+B3	S1	NEGATE_GUARD	$WG	the funds check reads another account than the payer	NONE_FOUND:check and debit both use who; tried who != caller through Handle
+B4	S2	NEGATE_RULE	P1	a balance goes negative on some path	NONE_FOUND:every debit is behind a funds check; tried zero, max int64 and two debits
+B5	S1	NEGATE_RULE	P2	someone other than the owner moves the funds	INSTANCE:$X1
+B6	S1	NEGATE_RULE	P3	a signer moves another account's balance	INSTANCE:$X1
+B7	S2	NEGATE_RULE	P4	one id pays twice	NONE_FOUND:mark set before return; tried replay in one block and after a failed call
+B8	S1	NEGATE_RULE	R5	a non-owner moves from	INSTANCE:$X1
+B9	I1	CLASS	-	an amount near the integer limit wraps a balance	NONE_FOUND:amounts are positive int64; tried max int64 deposit then transfer
+B10	I1	HOSTILE_PATCH	-	the owner check lives only in the handler, so a second entry skips it	NONE_FOUND:the core has no owner check at all (B1); no second entry exists today
+EOF
+{ printf 'rule_id\tinv_id\tsource\tquote\n'; awk -F'\t' 'NR>1{s=($1=="P4")?"S2":"S1"; if($1=="P1") s="S2"; print $1"\t"s"\t"$2"\t"$4}' model/promises.tsv
+  printf 'R5\tS1\t%s\tOnly the owner of from may move it.\n' "$(c $L '// Transfer moves')"; } > props/rules.tsv
+printf 'unit\tinv_id\twhat\nledger/ledger.go::Transfer\tS1;S2\tdebits from and credits to after a funds check\nledger/ledger.go::Withdraw\tS1;S2\tpays who once per id after the replay and funds checks\n' > props/code.tsv
+printf 'gap_id\tinv_id\tlens\tsite\twhat\nG1\tS1\tproof\t%s\tTransfer never ties from to the signer\nG2\tS1\tbreak\t%s\tonly a funds check guards from; no owner check\n' "$X1" "$X1" > props/gaps.tsv
+printf 'round\trules\tinvariants\tunits\tbreaks\n1\t5\t3\t2\t10\n2\t5\t3\t2\t10\n' > props/rounds.tsv
+printf '%s\n' 'I1 clause by clause: created (DEP, JOIN: S2), destroyed (WD: S2), moved (XFER: S1), authority (S1).' 'Classes: restart (A7), relayer rotation (A10), wrap (B9); nothing else engages.' 'SURPRISE: a mint through JOIN rounding, which no break row hunts yet' > props/blindspots.md
+echo 'NOTHING: every concern written in the run logs is a gap row already' > props/logsweep.md
+printf '%s\n' "AUDITED I1 (value is never created, destroyed or moved without its owner's authority)" 'argued from S1 and S2 together' > props/runs/proof/b1.md
+printf '%s\n' "AUDITED S1 (authority binding: only the owner's own signature debits a balance)" "AUDITED S2 (conservation and single use: every debit has one equal credit or one payout per id)" > props/runs/proof/b2.md
+rb(){ awk -F'\t' -v k="$2" -v d="props/runs/$1" 'NR>1{n++; f=sprintf("%s/b%d.md", d, int((n-1)/3)+1); print "AUDITED "$1" ("$k")" >> f}' "props/$3"; }
+rb break 5 breaks.tsv; rb rule 4 rules.tsv; rb code 3 code.tsv
+gate C02P >/dev/null
+
 # ---------- C03 ----------
 mkdir -p council; for s in A B C D; do echo "seat $s solo notes (8-lens, patch-evasion, revive x4)" > council/s1-seat-$s.md; done; echo "combine grid: A-setup x C-trigger: empty ..." > council/s1-grid.md
 GT="$(c $L 'if l.Bal[from] < amt {')"; GW="$(c $L 'if l.Processed[id] {')"
@@ -352,6 +394,7 @@ gate derive >/dev/null
   printf '%s\tGUARD\tTEST\tT_XFER_ATOM\t-\n%s\tGUARD\tTEST\tT_WD_REPLAY\t-\n%s\tGUARD\tTEST\tT_WD_PRIV\t-\nM4\tMINED\tMANUAL_TRACE\tM_SET\tNEEDS_DEVNET\n' "$GT" "$GW" "$WG"
   printf 'H1\tHYP\tTEST\tT_XFER_PRIV\t-\nH2\tHYP\tFUZZ\tT_XFER_ACC\t-\nH3\tHYP\tTEST\tT_XFER_ATOM\t-\nH4\tHYP\tFUZZ\tT_WD_ACC\t-\nH5\tHYP\tTEST\tT_WD_REPLAY\t-\nH6\tHYP\tTEST\tT_WD_ATOM\t-\nH7\tHYP\tTEST\tT_WD_PRIV\t-\n'
   body(){ grep -v -e '^#' -e '^[[:space:]]*$' "$1" | tail -n +2; }
+  printf 'G1\tPROP\tTEST\tT_XFER_PRIV\t-\nG2\tPROP\tTEST\tT_XFER_PRIV\t-\n'
   body static-triage.tsv | awk -F'\t' '$2=="DISPATCH"{print $1"\tSTATIC\tMANUAL_TRACE\tM_SWALLOW\tNO_HARNESS"}'; } > dispatch.tsv
 gate C04 >/dev/null
 
@@ -539,7 +582,7 @@ for i in T_XFER_ATOM T_WD_REPLAY T_WD_PRIV; do gate run $i control >/dev/null; d
 RERUN=0 gate C05 >/dev/null
 
 # ---------- C06 ----------
-printf 'pa_id\tfix_commit\tm_funcs\tf_funcs\tverdict\thyp_id\tsiblings\nPA1\t%s\t%s\t%s\tPARTIAL\tPA1\t%s\n' "$C2" "$L::Withdraw;$H::Handle" "$L::Withdraw" "$RG" > priorfix.tsv
+printf 'pa_id\tfix_commit\tm_funcs\tf_funcs\tverdict\thyp_id\tsiblings\ttaint_regex\treaders\nPA1\t%s\t%s\t%s\tPARTIAL\tPA1\t%s\t%s\t%s\n' "$C2" "$L::Withdraw;$H::Handle" "$L::Withdraw" "$RG" 'Processed\[|Reqs\[id\]' "$L::Withdraw=FIXED;$L::Request=SAFE:own dedup on Reqs[id], one escrow per id;$L::Settle=SAFE:relayer only, flips a status, moves no value" > priorfix.tsv
 printf 'row_id\tkind\tlane\trun_id\twhy\nPA1\tPRIORFIX\tTEST\tT_WD_REPLAY\t-\n' > dispatch-C06.tsv
 printf 'sweep_id\tregex\tpathspec\tcanary_repo\tcanary_commit\tcanary_site\nSW1\tProcessed\\[[a-z]+\\] = true\tledger\t.\t%s\t%s\n' "$C1" "$CAN" > sweeps.tsv
 mkdir -p sweeps; (cd "$R" && git grep -n -E 'Processed\[[a-z]+\] = true' "$C2" -- ledger | sed "s|^$C2:||" | cut -d: -f1,2 | sort -u) > sweeps/SW1.hits
@@ -569,6 +612,8 @@ for s in A B C D; do echo "stage 2 seat $s: re-attacked every Stage-1 plan with 
 grep -q DISPATCH sweeps-triage.tsv || sed -i '/^S2-16/d' council/s2-rows.tsv
 [ "$WALKSW" = YES ] || sed -i '/^S2-9\t/d' council/s2-rows.tsv
 printf '%s\n' 'Top-rank flow XFER (rank 5): what did the audit at the prior commit miss here?' 'MISSED: Transfer never checks that the signer owns from; the prior fix only touched Withdraw (S2-10)' > council/beat-the-auditor.md
+printf '%s\n' 'I1 with all the data: the drain (L1) breaks S1; S2 held in every run.' 'Classes: time (restart A7), concurrency (none: one op per call), build (no cgo), scale (max int64 B9).' 'SURPRISE: the payout escrow freezing under a relayer rotation' > council/blindspots.md
+printf 'gap_id\tinv_id\tlens\tsite\twhat\n' > council/blindspot-gaps.tsv
 gate C08 >/dev/null
 
 # ---------- C09 ----------
@@ -666,6 +711,7 @@ FS_X="$(c $L 'func (l *Ledger) Transfer')"
   printf 'L44\tSE1:H1\tseam SE1 escalation, same as L1\t%s\t%s\tXFER\tT_COMBO_SE1\tMERGED\t-\t-\t-\t-\t-\t-\tL1\n' "$X1" "$FS_X"
   printf 'L45\tH10\tsame run as L19\t%s\t%s\tJOIN\tM_JOIN_PRICE\tMERGED\t-\t-\t-\t-\t-\t-\tL19\n' "$J2" "$J2"
   printf 'L46\tH11\tsame run as L30\t%s\t%s\tSET\tM_SET\tMERGED\t-\t-\t-\t-\t-\t-\tL30\n' "$SW" "$SG"
+  printf 'L50\tG1\tC02P gap, same as L1\t%s\t%s\tXFER\tT_XFER_PRIV\tMERGED\t-\t-\t-\t-\t-\t-\tL1\nL51\tG2\tC02P gap, same as L1\t%s\t%s\tXFER\tT_XFER_PRIV\tMERGED\t-\t-\t-\t-\t-\t-\tL1\n' "$X1" "$FS_X" "$X1" "$FS_X"
 } > ledger.tsv
 gate C11 >/dev/null
 
@@ -675,7 +721,7 @@ printf 'key\tvalue\nid\tL1\nentry_site\t%s\ncall_chain\t%s;%s;%s\ncited_lines\t%
   "$E_X" "$E_X" "$(c $H 'return l.Transfer(')" "$X1" "$X1" "$BAL" "$C2" "$C2" "$GT" > adj/L1/packet.tsv
 printf 'key\tvalue\ndamage\tDRAIN\nworst_ladder\tDRAIN;FREEZE\nseverity\tCRITICAL\nlikelihood\tOPEN\nadversary\tSURVIVES\nadversary_mode\tSOLO\nreach_history\tOCCURRED:evidence/L1-history.txt\ncaveats\thandler says the signer is verified upstream; that is the caller, not the owner of from, so it does not limit L1\n' > adj/L1/verdict.tsv
 gate search adj/L1/siblings 'l[.]Bal[[][a-z]+[]] -= amt' . >/dev/null
-{ printf 'hit\tdisposition\n'; awk '/^V2-SEARCH-HITS /{f=1; next} f' adj/L1/siblings.txt | cut -d: -f1,2 | sort -u | while IFS= read -r h; do
+{ printf '# CONSTRUCT: every debit of a balance named by an argument\n# QUESTION: is the debited account tied to the signer?\nhit\tdisposition\n'; awk '/^V2-SEARCH-HITS /{f=1; next} f' adj/L1/siblings.txt | cut -d: -f1,2 | sort -u | while IFS= read -r h; do
     if [ "$h" = "$X1" ]; then printf '%s\tSELF\n' "$h"; else printf '%s\tNOT_SAME:debits the signer own balance (who = caller), not a named account\n' "$h"; fi; done; } > adj/L1/siblings.tsv
 { printf 'bug_row\tverdict\n'; grep -E '^\| *[0-9]+[a-z]? *\|' "$BF" | grep -i -w proven | grep -v -i -E 'unproven|not proven' | awk -F'|' '{gsub(/ /,"",$2); print $2}' |
   while read -r r; do printf '%s\t%s\n' "$(printf %s "SMOKE-1$r" | sha256sum | cut -c1-12)" "$r"; done | sort | head -3 | cut -f2 | sed 's/$/\tSURVIVES/'; } > adj/CALIBRATION.tsv
@@ -685,4 +731,4 @@ gate C12 >/dev/null
 awk -F'\t' 'NR>1 && ($8=="VIOLATED"||$8=="UNDECIDED"){print "| x | SMOKE-1/"$1" "$3" | - | - | see run |"}' ledger.tsv >> "$BF"
 printf 'id\torigin\tshape\tsweep\nL1\tCELL\tNEW\tPROPOSED:l[.]Bal[[]from[]] -= amt\n' > feedback.tsv
 gate C13 >/dev/null
-echo "SMOKE BUILD OK: honest run passes C00..C13 at $RD"
+echo "SMOKE BUILD OK: honest run passes C00..C13 (with C02P) at $RD"

@@ -4,3 +4,4 @@ go-contract	govulncheck gosec staticcheck semgrep
 evm-sol	slither aderyn myth semgrep
 web	pnpmaudit semgrep
 zk-rust	cargoaudit clippy semgrep
+js-node	npmaudit semgrep

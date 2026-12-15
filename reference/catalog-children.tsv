@@ -34,6 +34,7 @@ E3.7	E3	Two Related Timestamps with Inconsistent Semantics (Aave CAPO Pattern)
 E3.8	E3	Health Check Before New Debt Write (Pre-State Validation on Stale State)
 E3.9	E3	Multi-Context / Dual-StateDB Overwrite (Cross-EVM-Environment State Clobber)
 E3.10	E3	Incorrect Logic Update (ILU — the 34.48% class)
+E3.11	E3	Working Copy Aliases the Signed Original (Shared Slice / Map / Reference)
 E4.1	E4	Σ-Conservation (totalAssets = Σ deposits − Σ withdrawals)
 E4.2	E4	Reward Index Drift (rewardPerToken × balance ≠ earned)
 E4.3	E4	Gauge Kill / Pause Without Active-Count Decrement → Over-Emission

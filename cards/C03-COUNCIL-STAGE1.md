@@ -3,7 +3,7 @@
 Goal: attacker plans for every risky cell of the model, from four different footholds, before any prior finding or catalog can steer them. This replaces PRUNED's lone 18-hypothesis writer: there is one path only.
 Start and end: read this whole card; end line in `phase-log.md`.
 Batch: read VIEW.md, the primes and the seed commands in one call; write each seat's round in one write. Agents: one Workflow call per stage.
-Read: `model/VIEW.md`, the code, `reference/council/COUNCIL.md` (persona, 8-lens, patch-evasion, seats, rounds), `reference/INCIDENT-SHAPES.md` (for the INCIDENT seed), and three short method primes (no findings in them, so blindness holds): `reference/WINNING-ANGLES.md` (9 moves), `reference/MECHANISM-CORPUS.md` (cross-domain mechanisms to transport), `reference/PRIMITIVE-CATALOG.md` (attack primitives; for each, does this code expose it?).
+Read: `model/VIEW.md`, `props/invariants.tsv` and `props/gaps.tsv` (a plan's `law` names the invariant it breaks where one fits), the code, `reference/council/COUNCIL.md` (persona, 8-lens, patch-evasion, seats, rounds), `reference/INCIDENT-SHAPES.md` (for the INCIDENT seed), and three short method primes (no findings in them, so blindness holds): `reference/WINNING-ANGLES.md` (9 moves), `reference/MECHANISM-CORPUS.md` (cross-domain mechanisms to transport), `reference/PRIMITIVE-CATALOG.md` (attack primitives; for each, does this code expose it?).
 Blind: the seats never see prior-art, the bug file, the catalog, any scope / OOS / known-issues text. Solo runs cannot be blind (the agent already knows the bug file); the report says so.
 
 ## Steps

@@ -29,7 +29,7 @@ lv_dup(){ lvp withdrawals 1001 "printf 'id\tamt\nw1\t20\nw1\t5\n'"; }
 lv_neg(){ lvp balances 1001 "printf 'who\tbal\na\t-10\nb\t110\n'"; }
 lv_sum(){ lvp custody 1001 "printf 'total\n99\n'"; }
 lv_fail(){ lvp withdrawals 1001 false; }
-relock(){ "$GATE" "$PWD" C02 >/dev/null && "$GATE" "$PWD" C03 >/dev/null; }
+relock(){ "$GATE" "$PWD" C02 >/dev/null && "$GATE" "$PWD" C02P >/dev/null && "$GATE" "$PWD" C03 >/dev/null; }
 C1="$(git -C "$W/repo" rev-list --max-parents=0 HEAD)"
 
 # ---- C00 ----
@@ -104,6 +104,41 @@ plant P02-livegone   C02 "live/balances.tsv missing"        "rm live/balances.ts
 plant P02-liveNA     C02 "live-mined property lands in a cell that is not OPEN" "setcol model/mined.tsv M7 cells DEP/PRICE"
 plant P02-livekind   C02 "UNIQUE needs column ID_REPLAY"    "setcol model/mined.tsv M2 cells WD/ACCOUNTING"
 plant P02-noliveok   C02 "NO_LIVE expect must be"           "setcol model/mined.tsv M7 expect lazy"
+# ---- C02P ----
+plant P2P-noproofs   C02P "missing-or-empty: props/proofs.tsv" "rm props/proofs.tsv"
+plant P2P-onesub     C02P "MAIN with 1 SUBs"                "delrow props/invariants.tsv '^S2${T}'"
+plant P2P-floor      C02P "below the floor"                 "setcol props/invariants.tsv S1 statement 'owner check at ledger/ledger.go:60'"
+plant P2P-mainflow   C02P "rank-4/5 flows under no MAIN"    "setcol props/invariants.tsv I1 flows 'DEP;JOIN;REQ;SET'"
+plant P2P-kind       C02P "value kinds with no MAIN"        "setcol props/invariants.tsv I1 flows 'XFER;WD;REQ;SET'"
+plant P2P-adv        C02P "enum props/invariants.tsv:adversary" "setcol props/invariants.tsv S1 adversary 'anyone'"
+plant P2P-guard      C02P "rank-4/5 guards never negated"   "delrow props/breaks.tsv '^B3${T}'"
+plant P2P-rule       C02P "rules never negated"             "delrow props/breaks.tsv '^B7${T}'"
+plant P2P-hostile    C02P "no HOSTILE_PATCH break row"      "delrow props/breaks.tsv '^B10${T}'"
+plant P2P-nonefound  C02P "NONE_FOUND needs"                "setcol props/breaks.tsv B2 result 'NONE_FOUND:no'"
+plant P2P-quote      C02P "not word for word"               "setcol props/rules.tsv R5 quote 'Anyone may move it freely.'"
+plant P2P-promise    C02P "C02 promises with no rule"       "delrow props/rules.tsv '^P4${T}'"
+plant P2P-unit       C02P "not code units"                  "delrow props/code.tsv 'Withdraw'"
+plant P2P-badunit    C02P "no such function"                "setcol props/code.tsv ledger/ledger.go::Withdraw unit ledger/ledger.go::Withdraw2"
+plant P2P-against    C02P "against must be"                 "sed -i -E 's/^(S2\t2\t[^\t]*\t[^\t]*\t)[^\t]*/\1it is fine/' props/proofs.tsv"
+plant P2P-children   C02P "no 'CHILDREN:"                   "delrow props/proofs.tsv '^I1${T}'"
+plant P2P-leaf       C02P "leaf invariants with no code step" "delrow props/proofs.tsv '^S2${T}'"
+plant P2P-leafunit   C02P "leaf invariants no code unit enforces" "sed -i 's/\tS1;S2\t/\tS1\t/' props/code.tsv"
+plant P2P-leafbreak  C02P "leaf invariants with no break row" "sed -i -E 's/^(B[247]\t)S2\t/\1S1\t/' props/breaks.tsv"
+plant P2P-gapstep    C02P "GAP proof steps with no gaps.tsv row" "delrow props/gaps.tsv '^G1${T}'"
+plant P2P-instance   C02P "INSTANCE results with no gaps.tsv row" "delrow props/gaps.tsv '^G2${T}'"
+plant P2P-readback   C02P "does not match its item text"    "sed -i '1s/(.*)/(something else entirely)/' props/runs/rule/b1.md"
+plant P2P-unaudited  C02P "items with no AUDITED readback"  "sed -i '1d' props/runs/break/b1.md"
+plant P2P-bigbatch   C02P "batch of"                        "cat props/runs/break/b2.md >> props/runs/break/b1.md && rm props/runs/break/b2.md"
+plant P2P-parent     C02P "a parent and its own child in one batch" "cat props/runs/proof/b1.md >> props/runs/proof/b2.md && rm props/runs/proof/b1.md"
+plant P2P-round      C02P "run another round"               "sed -i '\$d' props/rounds.tsv"
+plant P2P-roundcnt   C02P "differs from the lists now"      "delrow props/breaks.tsv '^B9${T}'; sed -i '/^B9 /d' props/runs/break/*.md"
+plant P2P-blind      C02P "does not walk these MAIN"        "sed -i 's/^I1 //' props/blindspots.md"
+plant P2P-logsweep   C02P "logsweep.md needs"               "echo 'looked' > props/logsweep.md"
+plant P04-prop       C04  "invariant-proof gaps not dispatched" "delrow dispatch.tsv '^G1${T}'"
+plant P08-blindgap   C08  "blindspot gaps not dispatched"   "printf 'BG1\tS2\tblindspot\t-\tJOIN rounding mints\n' >> council/blindspot-gaps.tsv"
+plant P08-blindmd    C08  "missing-or-empty: council/blindspots.md" "rm council/blindspots.md"
+plant P12-construct  C12  "needs '# CONSTRUCT:"             "sed -i '/^# CONSTRUCT/d' adj/L1/siblings.tsv"
+plant P12-calib      C12  "CALIBRATION: the sweep does not mark" "sed -i 's/\tSELF\$/\tSAFE:pinned to the signer upstream/' adj/L1/siblings.tsv"
 # ---- C03 ----
 plant P03-verdictcol C03 "header council/s1-rows.tsv"      "sed -i '1s/\$/\tverdict/' council/s1-rows.tsv"
 plant P03-seat       C03 "seat D_SABOTEUR produced no row" "sed -i 's/D_SABOTEUR/A_ECONOMIST/' council/s1-rows.tsv"
@@ -204,7 +239,7 @@ plant P10-runref     C10 "paths marked RUN with no PATH dispatch row" "sed -i '2
 plant P10-noterm     C10 "no terminal node"                "sed -i -E 's/\tY\$/\tN/' chains/nodes.tsv"
 # ---- C11 ----
 plant P11-prov       C11 "does not exist (fabricated?)"    "setcol ledger.tsv L1 provenance 2222222222222222222222222222222222222222"
-plant P11-dropviol   C11 "VIOLATED runs dropped from the ledger" "setcol ledger.tsv L1 run_ref T_XFER_ACC && setcol ledger.tsv L2 run_ref T_XFER_ACC"
+plant P11-dropviol   C11 "VIOLATED runs dropped from the ledger" "setcol ledger.tsv L1 run_ref T_XFER_ACC && setcol ledger.tsv L2 run_ref T_XFER_ACC && setcol ledger.tsv L50 run_ref T_XFER_ACC && setcol ledger.tsv L51 run_ref T_XFER_ACC"
 plant P11-killnorun  C11 "kill_run not HOLDS"              "setcol ledger.tsv L1 status KILLED && setcol ledger.tsv L1 kill_guard $L:$(line $L 'if l.Bal[from] < amt {')"
 plant P11-killcmt    C11 "KILLED needs kill_guard code line" "setcol ledger.tsv L1 status KILLED && setcol ledger.tsv L1 kill_guard $L:$(line $L '// Transfer moves') && setcol ledger.tsv L1 kill_run T_XFER_ACC"
 plant P11-holdslie   C11 "status HOLDS but run M_JOIN_ATOM" "setcol ledger.tsv L18 status HOLDS"
@@ -302,6 +337,12 @@ plant P06-ranholds   C06 "RAN run T_WD_REPLAY_X is not HOLDS" "setcol backstop.t
 plant P06-fixrow     C06 "fix commits since the prior audit that changed a value function with no fix-vs-mechanism row" "setcol priorfix.tsv PA1 fix_commit $C1"
 plant P06-siblings   C06 "priorfix siblings must be"       "setcol priorfix.tsv PA1 siblings NONE"
 plant P06-sibbad     C06 "priorfix siblings must be"       "setcol priorfix.tsv PA1 siblings '$L:9999'"
+plant P06-taintnone  C06 "taint_regex empty"               "setcol priorfix.tsv PA1 taint_regex -"
+plant P06-taintoff   C06 "taint_regex hits no function the fix changed" "setcol priorfix.tsv PA1 taint_regex 'r.Status = '"
+plant P06-reader     C06 "reader not traced"               "setcol priorfix.tsv PA1 readers '$L::Withdraw=FIXED'"
+plant P06-rfixed     C06 "marked FIXED but the fix did not change it" "setcol priorfix.tsv PA1 readers '$L::Withdraw=FIXED;$L::Request=FIXED;$L::Settle=SAFE:relayer only, moves no value'"
+plant P06-rdisp      C06 "DISPATCH needs a PRIORFIX dispatch row" "setcol priorfix.tsv PA1 readers '$L::Withdraw=FIXED;$L::Request=DISPATCH;$L::Settle=SAFE:relayer only, moves no value'"
+plant P06-rsafe      C06 "needs =FIXED, =DISPATCH or =SAFE" "setcol priorfix.tsv PA1 readers '$L::Withdraw=FIXED;$L::Request=SAFE:own dedup on Reqs[id];$L::Settle=SAFE:x'"
 # ---- added checks: beat the auditor, defensive features, atomic units ----
 plant P08-beat       C08 "missing-or-empty: council/beat-the-auditor.md" "rm council/beat-the-auditor.md"
 plant P08-beatflow   C08 "does not name a top-rank flow"   "sed -i 's/XFER/WD/g' council/beat-the-auditor.md"
@@ -397,7 +438,7 @@ for c in C00 C01 C02 C03 C04 C05 C06 C07 C08 C09 C10 C11 C12 C13; do V2REF="$W/o
 SH="$(head -1 "$BASE/sweeps/SW1.hits")"; "$GATE" "$BASE" ctx 1 "$SH" | grep -qE '^>[0-9]+	.*Processed\[[a-z]+\] = true' || { echo "ctx: site line not marked"; H=1; }
 [ "$(printf 'SW1:%s\nnoise line\n' "$SH" | "$GATE" "$BASE" ctx 0 - | grep -c '^>')" = 1 ] || { echo "ctx: stdin parse wrong"; H=1; }
 [ "$(grep -c '^## Flow ' "$BASE/model/VIEW.md")" = 6 ] && grep -q 'A4 \[TIMING, violator RELAYER, attack WITHHOLD\]' "$BASE/model/VIEW.md" || { echo "VIEW.md incomplete"; H=1; }
-awk -F'\t' '$1=="M4" && $4=="VIOLATED_LIVE"{a=1} $1=="M5" && $4=="HOLDS_LIVE"{b=1} $1=="M2" && $4=="HOLDS_LIVE"{c=1} $1=="M1" && $4=="HOLDS_LIVE"{d=1} END{exit !(a&&b&&c&&d)}' "$BASE/model/MINED.tsv" || { echo "MINED.tsv wrong: $(tr '\n' '|' < "$BASE/model/MINED.tsv")"; H=1; }
+awk -F'\t' '$1=="M4" && $4=="VIOLATED_LIVE"{a=1} $1=="M5" && $4=="HOLDS_LIVE"{b=1} $1=="M2" && $4=="HOLDS_LIVE"{c=1} $1=="M1" && $4=="HOLDS_LIVE"{d=1} END{exit !(a&&b&&c&&d)}' "$BASE/model/mined-results.tsv" || { echo "mined-results.tsv wrong: $(tr '\n' '|' < "$BASE/model/mined-results.tsv")"; H=1; }
 grep -q '^- model (forced at C02): OPEN/ACK 0/0, FIXED 1/1' "$BASE/coverage.md" && grep -q '^- M4 STUCK rows=3 VIOLATED_LIVE' "$BASE/coverage.md" && grep -q '^- guards: ' "$BASE/model/VIEW.md" || { echo "recall/mined/guards lines missing"; H=1; }
 A="$W/acc"; rm -rf "$A"; cp -a "$BASE" "$A"; SVL="$L:$(line $L 'func (l *Ledger) save()')"
 ( cd "$A" && setcol prior-art.tsv PA1 site "$SVL" && "$GATE" "$A" C01 >/dev/null && setcol model/flows.tsv DEP guards "$(awk -F'\t' '$1=="DEP"{print $9}' model/flows.tsv);$SVL" && "$GATE" "$A" C02 >/dev/null ) || { echo "known-bug floor: a past bug in a function only a guard cites did not count"; H=1; }

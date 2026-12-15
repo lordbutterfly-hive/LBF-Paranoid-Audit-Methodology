@@ -13,8 +13,9 @@ Inputs (all of them, whole files, never a picked subset): `council/s1-rows.tsv`,
    - `plan` = the robbery in one line (entry, pre-state, steps, victim, payoff).
 3. Beat the auditor (when there was a prior audit or prior art): `council/beat-the-auditor.md` takes the highest-rank flow and asks what the last audit missed on it. Name the flow, then `MISSED: <mechanism> (S2-<id>)` lines (each one an s2 row) or `COMPLETE: <why the last audit is complete on this flow>`.
 4. New plans get runs in C05 style (record, logs). Then run the C05 gate again if you want the verdicts early; C11 checks every run anyway.
-5. With COUNCIL_AGENTS=YES: `reference/council/stage2.workflow.js`, output saved as `council/s2-workflow-run.txt`.
+5. Blindspot pass with all the data (C02P section 4): `council/blindspots.md` walks every MAIN invariant clause by clause, re-checks the three proofs that closed most easily and three NONE_FOUND hunts with new variants, asks every attacker, time, concurrency, build, test-vs-production, scale and cross-protocol class, and ends with a `SURPRISE:` line. Every new hole is a row in `council/blindspot-gaps.tsv` (`gap_id inv_id lens site what`, lens `blindspot`) dispatched in `dispatch-C08.tsv` (kind PROP).
+6. With COUNCIL_AGENTS=YES: `reference/council/stage2.workflow.js`, output saved as `council/s2-workflow-run.txt`.
 
 ## Gate `v2gate.sh $RD C08`
-Checks: every input item above is addressed by an s2 row (the input set is computed by the gate from the files, pinned to runs dispatched up to C07); CARRY / NEW rows are dispatched and have a plan; kills cite a HOLDS run; merge targets exist; beat-the-auditor names a top-rank flow and its MISSED rows exist; the workflow run file exists when agents are on.
+Checks: every input item above is addressed by an s2 row (the input set is computed by the gate from the files, pinned to runs dispatched up to C07); CARRY / NEW rows are dispatched and have a plan; kills cite a HOLDS run; merge targets exist; blindspots walk every MAIN and every blindspot gap is dispatched; beat-the-auditor names a top-rank flow and its MISSED rows exist; the workflow run file exists when agents are on.
 Not checked: depth of the re-attack. **Owner checkpoint: show `s2-rows.tsv` counts by action and the PASS line before C09.**

@@ -1,0 +1,9 @@
+set	regex	note
+WRITE	\b(db|database|state|store|ledger|storage)\.(insert|dinsert|update|remove|delete|put|set|del|upsert|replace)\(	chain state writes (contract tables, ledgers)
+WRITE	\btransfer[A-Za-z]*\(	asset moves
+ENTRY	^ *[A-Za-z_$][A-Za-z0-9_$]*\.[A-Za-z0-9_$]+ *= *(async +)?(function|\([^)]*\) *=>)	handler table entries (contract actions, op dispatch)
+ENTRY	\b(execute|call|invoke)[A-Za-z]*(Contract|Action)[A-Za-z]*\(	calls into other contracts (re-entry into this flow)
+ENTRY	\.on\( *['"][A-Za-z_:-]+['"]	message, peer and IPC handlers
+EXTERNAL	\b(sender|caller|signer|msgSender|requiredAuths|required_auths|required_posting_auths)\b	the identity a guard trusts
+EXTERNAL	JSON\.parse\(	untrusted payload decoding
+ID	transactionId|[Bb]lock_?[Nn]umber|[Bb]lock_?[Ii]d|[Bb]lock_?[Hh]ash|refBlock	replay and binding ids

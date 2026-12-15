@@ -36,8 +36,8 @@ Batching (cost rule for every card; every request re-reads the whole context, an
 | LANG | `go`, `sol`, `ts` or `rust` (needs `gates/patterns/<LANG>.tsv` and `gates/lang/<LANG>.env`). A repo with two languages = one run per language |
 | MODULE_PATH | what a test must import to reach the real code (Go module path; Solidity `src/`; TS `$lib/` or the package; Rust crate name). This is the no-shadow check |
 | BUG_FILE | path to the one bug file, or NONE |
-| TARGET_CLASS | a class in `reference/catalog-routing.tsv`; its `lang` column must equal LANG. Go chain node, relays, indexers, chain clients: `go-node`; Go / TinyGo (WASM) contracts: `go-contract`; Solidity: `evm-sol`; web apps, SDKs, wallets, bots: `web`; SP1 / Rust zk: `zk-rust` |
-| STATIC_TOOLS | go: `govulncheck gosec staticcheck nilaway cgodeps race`; sol: `slither npmaudit`; ts: `pnpmaudit` (or `npmaudit`); rust: `cargoaudit clippy`. A missing tool fails C01 unless the owner escapes it |
+| TARGET_CLASS | a class in `reference/catalog-routing.tsv`; its `lang` column must equal LANG. Go chain node, relays, indexers, chain clients: `go-node`; Go / TinyGo (WASM) contracts: `go-contract`; Solidity: `evm-sol`; web apps, SDKs, wallets, bots: `web`; JavaScript chain nodes with JS contracts: `js-node`; SP1 / Rust zk: `zk-rust` |
+| STATIC_TOOLS | go: `govulncheck gosec staticcheck nilaway cgodeps race`; sol: `slither npmaudit`; ts: `pnpmaudit` (or `npmaudit`; js-node: `npmaudit semgrep`); rust: `cargoaudit clippy`. A missing tool fails C01 unless the owner escapes it |
 | RACE_PKGS | packages for `go test -race` (value and consensus packages) |
 | COMMIT_WALK | `NO` unless the owner asked for the competitor walk (`YES` needs escape `WALK_ON run`) |
 | COMPETITORS | only when COMMIT_WALK=YES: `name:/abs/path@<40-hex head>` comma list (required names per class in `reference/competitors-required.tsv`) |
