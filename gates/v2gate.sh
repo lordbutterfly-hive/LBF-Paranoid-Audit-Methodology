@@ -76,7 +76,7 @@ cite_line(){ local f="${1%:*}" l="${1##*:}" b t; [[ "$l" =~ ^[0-9]+$ ]] || retur
 cites(){ local lab="$1" allow="${2:-}" x bad=""; while IFS= read -r x; do [ -z "$x" ] && continue
     [ -n "$allow" ] && [[ "$x" =~ ^($allow)$ ]] && continue; cite_line "$x" >/dev/null || bad="$bad $x"; done
   [ -z "$bad" ] || fail "unresolved cite ($lab) at ${C:0:12}:$(echo $bad | cut -c1-240)"; }
-is_comment(){ cite_line "$1" | grep -q -E '^[[:space:]]*(//|/\*|\*|#|<!--)'; }
+is_comment(){ cite_line "$1" | gq -E '^[[:space:]]*(//|/\*|\*|#|<!--)'; }
 funcs_at(){ local js=0; [[ "$2" =~ \.(js|mjs|cjs|ts|tsx|svelte)$ ]] && js=1; G show "$1:$2" 2>/dev/null | awk -v js=$js '{s=$0}
   s ~ /^func[ \t]/ {sub(/^func[ \t]*(\([^)]*\)[ \t]*)?/,"",s); if(match(s,/^[A-Za-z_][A-Za-z0-9_]*/)) print NR"\t"substr(s,1,RLENGTH); next}
   s ~ /^[ \t]*(export[ \t]+)?(default[ \t]+)?(async[ \t]+)?function[ \t]*\*?[ \t]*[A-Za-z_$]/ {sub(/^[ \t]*(export[ \t]+)?(default[ \t]+)?(async[ \t]+)?function[ \t]*\*?[ \t]*/,"",s); if(match(s,/^[A-Za-z_$][A-Za-z0-9_$]*/)) print NR"\t"substr(s,1,RLENGTH); next}
@@ -90,7 +90,10 @@ fname(){ echo "${1##*::}"; }
 catalog_sha(){ (cd "$REF" && find . -type f | LC_ALL=C sort | xargs -r -d '\n' sha256sum | sha256sum | cut -c1-64); }
 # reference/mechanisms/MECHANISMS.tsv rows routed to a class: tier VERIFIED (catalog children, C06) or CREDIBLE (discovery prompts, C08)
 mechs(){ [ -s "$REF/mechanisms/MECHANISMS.tsv" ] || return 0; awk -F'\t' -v c="$1" -v t="$2" 'NR>1 && $2==t{n=split($3,a,";"); for(i=1;i<=n;i++) if(a[i]==c || a[i]=="always"){print $1; break}}' "$REF/mechanisms/MECHANISMS.tsv"; }
-has_func(){ funcs_at "$C" "${1%%::*}" | cut -f2 | grep -qx "${1##*::}"; }
+# gq = grep -q that reads all of its input. Under pipefail an early exit (grep -q, head) SIGPIPEs the writer (141):
+# a check 'x | grep -q y || fail' then fails on a match, and 'x | head -3 | grep -q . && fail' skips a real failure.
+gq(){ grep "$@" >/dev/null; }
+has_func(){ funcs_at "$C" "${1%%::*}" | cut -f2 | gq -x "${1##*::}"; }
 
 # site lists -> sorted unique file::func (NONE/UNGUARDED/- skipped)
 fnl(){ local x; while IFS= read -r x; do [ -z "$x" ] && continue; [[ "$x" =~ ^(NONE|UNGUARDED|-)$ ]] && continue; func_of "$C" "${x%:*}" "${x##*:}"; done | sort -u; }
@@ -292,8 +295,8 @@ dispatch_all(){ local f; for f in "$RD"/dispatch.tsv "$RD"/dispatch-C*.tsv; do [
 DH=$'row_id\tkind\tlane\trun_id\twhy'
 check_dispatch_file(){ local f="$1"; hdr "$f" "$DH" || return; enum "$f" kind 'HYP|CELL|GUARD|IDSRC|CALLER|MINED|STATIC|PROP|PRIORFIX|CATALOG|SWEEP|COMMITWALK|S2|DEV|COMBO|PATH|SEAM'
   enum "$f" lane 'TEST|FUZZ|DEVNET|LIVE_READ|MANUAL_TRACE'; filled "$f" run_id
-  clean "$RD/$f" | awk -F'\t' 'NR>1 && (($3=="MANUAL_TRACE") != ($5 ~ /^(NO_HARNESS|NEEDS_DEVNET|NEEDS_LIVE_STATE|NEEDS_L1_BROADCAST|ORACLE_NOT_WRITTEN)$/)){print NR-1}' | head -3 | grep -q . && fail "$f: why must be an enum exactly when lane=MANUAL_TRACE"
-  clean "$RD/$f" | awk -F'\t' 'NR>1 && ($2=="GUARD"||$2=="IDSRC"||$2=="CALLER") && $3!~/^(TEST|FUZZ|MANUAL_TRACE)$/{print $1}' | head -3 | grep -q . && fail "$f: GUARD / IDSRC / CALLER rows need a TEST or FUZZ run (a mutant breaks the guard) or MANUAL_TRACE"
+  clean "$RD/$f" | awk -F'\t' 'NR>1 && (($3=="MANUAL_TRACE") != ($5 ~ /^(NO_HARNESS|NEEDS_DEVNET|NEEDS_LIVE_STATE|NEEDS_L1_BROADCAST|ORACLE_NOT_WRITTEN)$/)){print NR-1}' | gq . && fail "$f: why must be an enum exactly when lane=MANUAL_TRACE"
+  clean "$RD/$f" | awk -F'\t' 'NR>1 && ($2=="GUARD"||$2=="IDSRC"||$2=="CALLER") && $3!~/^(TEST|FUZZ|MANUAL_TRACE)$/{print $1}' | gq . && fail "$f: GUARD / IDSRC / CALLER rows need a TEST or FUZZ run (a mutant breaks the guard) or MANUAL_TRACE"
   local ax; ax="$(clean "$RD/$f" | awk -F'\t' 'NR>1 && $2=="CELL" && $1 ~ /\/ACCOUNTING$/ && $3=="TEST"{print $1}' | head -3 | tr '\n' ' ')"
   [ -n "$ax" ] && fail "$f: ACCOUNTING cells need a stateful fuzz campaign (lane FUZZ), a DEVNET run or MANUAL_TRACE, never one TEST: $ax"; :; }
 in_dispatch(){ dispatch_all | awk -F'\t' -v k="$1" '$2==k{print $1}'; }
@@ -320,7 +323,7 @@ derive_seam_cands(){ printf 'seam_id\tcandidates\n'; local sid sf st fs
     clean "$RD/model/assumptions.tsv" | awk -F'\t' -v s="$sid" 'NR>1 && $3==s{print $1}' | sort -u > "$TMP/sea"
     printf '%s\t%s\n' "$sid" "$({ clean "$RD/council/s1-rows.tsv" | awk -F'\t' 'NR>1{print $1"\t"$6";"$10"\t"$8}'; clean "$RD/council/s2-rows.tsv" 2>/dev/null | awk -F'\t' 'NR>1{print $1"\t"$5"\t-"}'
       clean "$RD/deviation.tsv" 2>/dev/null | awk -F'\t' 'NR>1{print $1"\t"$4"\t"$2}'; } | while IFS=$'\t' read -r id sites ar; do
-      if printf '%s\n' "$sites" | splitl | grep -v -x -E 'UNGUARDED|NO_GUARD|NONE' | fnl | grep -q -x -F -f "$TMP/sef" || printf '%s\n' "$ar" | splitl | grep -q -x -F -f "$TMP/sea"; then echo "$id"; fi; done | sort -u | paste -sd';')"; done; }
+      if printf '%s\n' "$sites" | splitl | grep -v -x -E 'UNGUARDED|NO_GUARD|NONE' | fnl | gq -x -F -f "$TMP/sef" || printf '%s\n' "$ar" | splitl | gq -x -F -f "$TMP/sea"; then echo "$id"; fi; done | sort -u | paste -sd';')"; done; }
 # component edges: a value function defined in one component, called (Name( after a non-identifier char) from a file of another component
 derive_edges(){ printf 'from\tto\tfunc\n'; local vf f n to cf fr
   value_funcs | grep -v '::_TOP$' | while IFS= read -r vf; do f="${vf%%::*}"; n="${vf##*::}"; [ ${#n} -ge 3 ] || continue; to="$(echo "$f" | comp_of)"; [ "$to" = "(none)" ] && continue
@@ -429,7 +432,7 @@ g_C01(){ need patterns.tsv sets/files.txt prior-art.tsv static-triage.tsv || ret
   G ls-tree -r --name-only "$C" | grep -i -E '(^|/)audits?/|audit[^/]*\.(pdf|md)$' | sort > "$TMP/ra"; gap "audit reports inside the repo not in prior-art" <(clean "$RD/prior-art.tsv" | awk -F'\t' '$2=="REPO_AUDIT"{print $3}') "$TMP/ra"
   clean "$RD/prior-art.tsv" | awk -F'\t' 'NR>1 && $6!="-"{print $6}' | while IFS= read -r h; do G cat-file -e "$h^{commit}" 2>/dev/null || echo "$h"; done > "$TMP/badh"
   [ -s "$TMP/badh" ] && fail "prior-art fix_commit does not exist (fabricated provenance?): $(head -3 "$TMP/badh" | tr '\n' ' ')"
-  clean "$RD/prior-art.tsv" | awk -F'\t' 'NR>1 && $5=="FIXED" && $6=="-"{print $1}' | head -3 | grep -q . && fail "prior-art FIXED rows need fix_commit"
+  clean "$RD/prior-art.tsv" | awk -F'\t' 'NR>1 && $5=="FIXED" && $6=="-"{print $1}' | gq . && fail "prior-art FIXED rows need fix_commit"
   cites "prior-art site" < <(col prior-art.tsv site | grep -v '^-$')
   # prior art is searched in every place it can hide, not only the repo (no false FRESH)
   if need prior-art-search.tsv && hdr prior-art-search.tsv $'locus\tquery\thits'; then enum prior-art-search.tsv locus 'ORG_REPOS|BOUNTY_PAGE|AUDITOR_INDEX|WEB|OTHER'; filled prior-art-search.tsv query; enum prior-art-search.tsv hits '[0-9]+'
@@ -453,7 +456,7 @@ g_C02(){ need $M/components.tsv $M/flows.tsv $M/grid.tsv $M/ids.tsv $M/promises.
   gap "WRITE-SITE COVERAGE: write sites in no flow and not excluded" <(cat "$TMP/sinks" "$TMP/x.WRITE") "$TMP/k.WRITE"
   gap "ENTRY COVERAGE: entry points in no flow and not excluded" <(col $M/flows.tsv entry; cat "$TMP/x.ENTRY") "$TMP/k.ENTRY"
   local raw; raw="$(kv RAW_BALANCE_FUNCS | tr ',' '\n')"; cols $M/flows.tsv pooled value_read | awk -F'\t' '$1=="Y"{print $2}' | while IFS= read -r v; do
-    fn="$(fname "$(func_of "$C" "${v%:*}" "${v##*:}")")"; printf '%s\n' "$raw" | grep -qx "$fn" && echo "$v ($fn)"; done > "$TMP/rawpool"
+    fn="$(fname "$(func_of "$C" "${v%:*}" "${v##*:}")")"; printf '%s\n' "$raw" | gq -x "$fn" && echo "$v ($fn)"; done > "$TMP/rawpool"
   [ -s "$TMP/rawpool" ] && fail "pooled flow reads a raw balance as the victim's value (share value hides theft): $(head -2 "$TMP/rawpool" | tr '\n' ' ')"
   hdr $M/grid.tsv $'flow_id\tcolumn\tstatus\tpredicate\toracle_a\toracle_b\tna_reason'
   enum $M/grid.tsv column "$(tr ' ' '|' <<< "$COLS")"; enum $M/grid.tsv status 'OPEN|NA'
@@ -586,7 +589,7 @@ g_C02(){ need $M/components.tsv $M/flows.tsv $M/grid.tsv $M/ids.tsv $M/promises.
   if [ -s "$TMP/kc" ]; then local SE=$M/secrets.tsv; if need $SE && hdr $SE $'secret\tcomp\tstorage\tperms\tinputs\tnative'; then
     filled $SE secret; enum $SE storage 'FILE|ENV|KMS|HSM|MEMORY|DB|OTHER'; enum $SE perms '0[0-7]{3}|-'
     gap "KEYS components with no secrets row" <(col $SE comp) "$TMP/kc"; gap "secrets row in a component whose role has no KEYS:" "$TMP/kc" <(col $SE comp)
-    clean "$RD/$SE" | awk -F'\t' 'NR>1 && $3=="FILE" && $4=="-"{print $1}' | head -2 | grep -q . && fail "secrets: a FILE secret needs its file mode (perms)"
+    clean "$RD/$SE" | awk -F'\t' 'NR>1 && $3=="FILE" && $4=="-"{print $1}' | gq . && fail "secrets: a FILE secret needs its file mode (perms)"
     gap "secrets inputs that are no seam_id or dep_id" <(col $M/seams.tsv seam_id; col $D dep_id; echo NONE) <(col $SE inputs | splitl)
     col static-triage.tsv hit > "$TMP/sth"; gap "secrets native entries that are no cgo:<pkg> static hit" <(cat "$TMP/sth"; echo NONE) <(col $SE native | splitl)
     clean "$RD/$SE" | awk -F'\t' 'NR>1 && $5!="NONE" && $6!="NONE"{print $6}' | splitl | sort -u | while IFS= read -r n; do clean "$RD/static-triage.tsv" | awk -F'\t' -v n="$n" '$1==n && $2=="DISPATCH"{f=1} END{exit !f}' || echo "$n"; done > "$TMP/nd"
@@ -618,14 +621,14 @@ g_mined(){ local MI=$M/mined.tsv mc id k d fd ex cl want c v n r m ac mx f2 c2 s
         [ -s "$TMP/mst" ] || { echo "BAD $id: $ex is no machine in states.tsv"; continue; }
         v="$(sort -u "$TMP/mv" | comm -23 - "$TMP/mst" | head -5 | tr '\n' ' ')"; [ -z "$v" ] || echo "BAD $id: live status values that are no state of machine $ex (the model missed them): $v"
         printf 'R\t%s\t%s\t%s\tHOLDS_LIVE\tvalues seen: %s\n' "$id" "$k" "$n" "$(sort -u "$TMP/mv" | head -12 | tr '\n' ' ')";;
-      UNIQUE) col $M/ids.tsv logical_id | grep -qx -F -- "$ex" || { echo "BAD $id: $ex is no logical_id in ids.tsv"; continue; }
+      UNIQUE) col $M/ids.tsv logical_id | gq -x -F -- "$ex" || { echo "BAD $id: $ex is no logical_id in ids.tsv"; continue; }
         v="$(sort "$TMP/mv" | uniq -d | head -3 | tr '\n' ' ')"; [ -z "$v" ] && r=HOLDS_LIVE || r=VIOLATED_LIVE; printf 'R\t%s\t%s\t%s\t%s\tduplicates: %s\n' "$id" "$k" "$n" "$r" "${v:-none}";;
-      NONNEG) grep -v -x -E -- '-?[0-9]+(\.[0-9]+)?' "$TMP/mv" | head -1 | grep -q . && { echo "BAD $id: $fd has non-numeric values"; continue; }
+      NONNEG) grep -v -x -E -- '-?[0-9]+(\.[0-9]+)?' "$TMP/mv" | gq . && { echo "BAD $id: $fd has non-numeric values"; continue; }
         v="$(awk '$1+0<0{n++} END{print n+0}' "$TMP/mv")"; [ "$v" = 0 ] && r=HOLDS_LIVE || r=VIOLATED_LIVE; printf 'R\t%s\t%s\t%s\t%s\t%s negative\n' "$id" "$k" "$n" "$r" "$v";;
       SUM_EQ) [[ "$ex" =~ ^(live/[A-Za-z0-9_.-]+\.tsv):([A-Za-z0-9_]+)$ ]] || { echo "BAD $id: SUM_EQ expect must be live/<other>.tsv:<column>"; continue; }
         f2="${BASH_REMATCH[1]}"; c2="${BASH_REMATCH[2]}"; v="$(lv_check "$f2")" || { echo "BAD $id: $v"; continue; }
         lv_col "$f2" "$c2" > "$TMP/mv2" || { echo "BAD $id: $f2 has no column $c2"; continue; }
-        cat "$TMP/mv" "$TMP/mv2" | grep -v -x -E -- '-?[0-9]+' | head -1 | grep -q . && { echo "BAD $id: SUM_EQ needs integer smallest-unit values"; continue; }
+        cat "$TMP/mv" "$TMP/mv2" | grep -v -x -E -- '-?[0-9]+' | gq . && { echo "BAD $id: SUM_EQ needs integer smallest-unit values"; continue; }
         s1="$({ echo 0; cat "$TMP/mv"; } | paste -sd+ | BC_LINE_LENGTH=0 bc)"; s2="$({ echo 0; cat "$TMP/mv2"; } | paste -sd+ | BC_LINE_LENGTH=0 bc)"
         [ "$s1" = "$s2" ] && r=HOLDS_LIVE || r=VIOLATED_LIVE; printf 'R\t%s\t%s\t%s\t%s\tsum %s=%s vs %s=%s\n' "$id" "$k" "$n" "$r" "$fd" "$s1" "$c2" "$s2";;
       STUCK) [[ "$ex" =~ ^([A-Za-z0-9_.-]+):([A-Za-z0-9_]+):([0-9]+)$ ]] || { echo "BAD $id: STUCK expect must be <machine>:<age_column>:<max_age>"; continue; }
@@ -787,9 +790,9 @@ g_C03(){ need council/s1-rows.tsv council/s1-seat-A.md council/s1-seat-B.md coun
   gap "columns with an OPEN cell and no plan (one plan at least per bug class the model leaves open)" <(col $f column) <(clean "$RD/$M/grid.tsv" | awk -F'\t' 'NR>1 && $3=="OPEN"{print $2}' | sort -u)
   cols $M/flows.tsv flow_id rank | awk -F'\t' '$2>=4{print $1}' > "$TMP/hi"; clean "$RD/$M/grid.tsv" | awk -F'\t' -v hf="$TMP/hi" 'BEGIN{while((getline l < hf)>0) h[l]=1} NR>1 && h[$1] && $3=="OPEN"{print $1"/"$2}' > "$TMP/hicells"
   gap "rank-4/5 OPEN cells with no hypothesis" <(clean "$RD/$f" | awk -F'\t' 'NR>1{print $4"/"$5}') "$TMP/hicells"
-  local s; for s in A_ECONOMIST B_MECHANIC C_INSIDER D_SABOTEUR; do col $f seat | grep -qx $s || fail "seat $s produced no row"; done
+  local seatset; seatset="$(col $f seat | sort -u)"; local s; for s in A_ECONOMIST B_MECHANIC C_INSIDER D_SABOTEUR; do grep -qx "$s" <<<"$seatset" || fail "seat $s produced no row"; done
   local sd="MODEL FIXLOG STATIC TRANSPORT"; [ "$(kv PRIOR_AUDIT_COMMIT)" = NONE ] || sd="$sd PRIMITIVE"
-  for s in $sd; do col $f seed | grep -qx $s || fail "no hypothesis seeded from $s"; done
+  local seedset; seedset="$(col $f seed | sort -u)"; for s in $sd; do grep -qx "$s" <<<"$seedset" || fail "no hypothesis seeded from $s"; done
   value_files | grep -v -E "$TEST_RE" | grep -x -F -f "$RD/sets/author-delta.txt" > "$TMP/newv" 2>/dev/null
   gap "value files changed since the prior audit with no hypothesis site in them" <(col $f site | sed 's/:[0-9]*$//' | sort -u) "$TMP/newv"
   value_files | grep -v -E "$TEST_RE" | grep -x -F -f "$RD/sets/fork-delta.txt" > "$TMP/forkv" 2>/dev/null
@@ -827,7 +830,7 @@ route_children(){ local p; { awk -F'\t' -v c="$1" 'NR>1 && $1==c{print $2}' "$RE
 
 runs_gate(){ # every dispatch row so far has a run record and a computed verdict
   local df; for df in "$RD"/dispatch-C*.tsv; do [ -e "$df" ] && check_dispatch_file "$(basename "$df")"; done
-  dispatch_all | cut -f1 | sort | uniq -d | head -3 | grep -q . && fail "a row_id is dispatched twice across dispatch files"
+  dispatch_all | cut -f1 | sort | uniq -d | gq . && fail "a row_id is dispatched twice across dispatch files"
   do_verdicts; dispatch_all | awk -F'\t' '{print $4}' | sort -u > "$TMP/want"; gap "dispatched rows with no run record" <(ls "$RD/runs" 2>/dev/null | sed -n 's/\.run$//p') "$TMP/want"
   awk -F'\t' -v wf="$TMP/want" 'BEGIN{while((getline l < wf)>0) w[l]=1} FNR>1 && w[$1] && ($2=="UNSEARCHED"||$2=="MISSING"){print $1" ("$3")"}' "$RD/runs/VERDICTS.tsv" > "$TMP/us"
   [ -s "$TMP/us" ] && fail "dispatched runs that searched nothing (fix the run, or send the row to MANUAL_TRACE with a why): $(head -4 "$TMP/us" | tr '\n' ';')"; :; }
@@ -874,11 +877,11 @@ g_C06(){ need priorfix.tsv sweeps.tsv sweeps-triage.tsv backstop.tsv || return
     # every function the attacker-touched value reaches at TARGET_COMMIT is a reader: changed by the fix (FIXED), dispatched (<pa_id>@<file::Func>) or SAFE:<why>
     if [ -z "$tx" ] || [ "$tx" = - ]; then echo "BAD $pa taint_regex empty (the attacker-touched value and every name it travels under)"; continue; fi
     G grep -n -I -E -e "$tx" "$C" -- "${SRCG[@]}" 2>/dev/null | sed "s|^$C:||" | cut -d: -f1,2 | while IFS=: read -r fl ln; do [[ "$fl" =~ $TEST_RE ]] || func_of "$C" "$fl" "$ln"; done | sort -u > "$TMP/RH"
-    comm -12 "$TMP/RH" "$TMP/F" | grep -q . || echo "BAD $pa taint_regex hits no function the fix changed (name the value the fix guards)"
+    comm -12 "$TMP/RH" "$TMP/F" | gq . || echo "BAD $pa taint_regex hits no function the fix changed (name the value the fix guards)"
     printf '%s\n' "$rdr" | splitl > "$TMP/RL"; sed 's/=.*//' "$TMP/RL" | sort -u | comm -13 - "$TMP/RH" | sed "s|^|BAD $pa reader not traced (taint_regex hits it): |"
     while IFS= read -r e; do fn="${e%%=*}"; st="${e#*=}"
       case "$st" in FIXED) grep -qx -F -- "$fn" "$TMP/F" || echo "BAD $pa reader $fn marked FIXED but the fix did not change it";;
-        DISPATCH) in_dispatch PRIORFIX | grep -qx -F -- "$pa@$fn" || echo "BAD $pa reader $fn DISPATCH needs a PRIORFIX dispatch row $pa@$fn";;
+        DISPATCH) in_dispatch PRIORFIX | gq -x -F -- "$pa@$fn" || echo "BAD $pa reader $fn DISPATCH needs a PRIORFIX dispatch row $pa@$fn";;
         SAFE:????????*) ;;
         *) echo "BAD $pa reader $fn needs =FIXED, =DISPATCH or =SAFE:<why, 8+ chars>";; esac; done < "$TMP/RL"
   done > "$TMP/pf"; grep -q . "$TMP/pf" && fail "priorfix: $(head -4 "$TMP/pf" | tr '\n' ';')"
@@ -891,12 +894,12 @@ g_C06(){ need priorfix.tsv sweeps.tsv sweeps-triage.tsv backstop.tsv || return
   clean "$RD/sweeps.tsv" | tail -n +2 | while IFS=$'\t' read -r id re ps cr cc cs; do
     if [ "$cc" = NONE ]; then esc CANARY_NONE "$id" || echo "BAD $id has no canary in CANARY_ROOT/canaries.tsv (add one, or owner escape CANARY_NONE)"
     elif [ "$cr" != . ] && ! git -C "$(kv CANARY_ROOT)/$cr" cat-file -e "$cc^{commit}" 2>/dev/null; then echo "BAD $id canary repo $(kv CANARY_ROOT)/$cr has no commit $cc"
-    else read -r -a PSA <<< "$ps"; CG "$cr" grep -n -I -E -e "$re" "$cc" -- "${PSA[@]}" 2>/dev/null | sed "s|^$cc:||" | cut -d: -f1,2 | grep -qx "$cs" || echo "BAD $id CANARY MISSED: regex does not flag $cs at ${cc:0:12} (sweep is broken)"; fi
+    else read -r -a PSA <<< "$ps"; CG "$cr" grep -n -I -E -e "$re" "$cc" -- "${PSA[@]}" 2>/dev/null | sed "s|^$cc:||" | cut -d: -f1,2 | gq -x "$cs" || echo "BAD $id CANARY MISSED: regex does not flag $cs at ${cc:0:12} (sweep is broken)"; fi
     read -r -a PSA <<< "$ps"; G grep -n -I -E -e "$re" "$C" -- "${PSA[@]}" 2>/dev/null | sed "s|^$C:||" | cut -d: -f1,2 | sort -u > "$TMP/h.$id"
     [ -e "$RD/sweeps/$id.hits" ] || { echo "BAD $id sweeps/$id.hits missing"; continue; }
     cmp -s "$TMP/h.$id" <(sort -u "$RD/sweeps/$id.hits") || echo "BAD $id sweeps/$id.hits != recomputed hits"
     sed "s|^|$id:|" "$TMP/h.$id"; done > "$TMP/sw"
-  grep '^BAD' "$TMP/sw" | head -4 | grep -q . && fail "sweeps: $(grep '^BAD' "$TMP/sw" | head -4 | tr '\n' ';')"
+  grep '^BAD' "$TMP/sw" | gq . && fail "sweeps: $(grep '^BAD' "$TMP/sw" | head -4 | tr '\n' ';')"
   hdr sweeps-triage.tsv $'hit\tdisposition'; enum sweeps-triage.tsv disposition 'DISPATCH|SAME_AS_FIXED:.+|NOT_VALUE_PATH:.{8,}'
   gap "sweep hits without triage" <(col sweeps-triage.tsv hit) <(grep -v '^BAD' "$TMP/sw")
   clean "$RD/sweeps-triage.tsv" | awk -F'\t' 'NR>1 && $2=="DISPATCH"{print $1}' > "$TMP/swd"; gap "sweep hits marked DISPATCH not dispatched" <(dispatch_all | cut -f1) "$TMP/swd"
@@ -904,14 +907,14 @@ g_C06(){ need priorfix.tsv sweeps.tsv sweeps-triage.tsv backstop.tsv || return
   gap "routed catalog children with no backstop row" <(col backstop.tsv child_id) <(body "$RD/routing.tsv" | cut -f1)
   run_required > "$TMP/rreq"
   clean "$RD/backstop.tsv" | tail -n +2 | while IFS=$'\t' read -r ch rs st sf pn; do
-    case "$rs" in CANDIDATE) in_dispatch CATALOG | grep -qx "$ch" || echo "$ch CANDIDATE not dispatched";;
+    case "$rs" in CANDIDATE) in_dispatch CATALOG | gq -x "$ch" || echo "$ch CANDIDATE not dispatched";;
       NO_SITE) grep -q "^V2-SEARCH-COMMIT $C\$" "$(apath "$sf")" 2>/dev/null || echo "$ch NO_SITE needs a search file written by 'v2gate.sh search' at TARGET_COMMIT"
         grep -qx -F "$ch" "$TMP/rreq" && echo "$ch is a method that must RUN here (reference/method-run-required.tsv): NO_SITE is not an answer, give RAN:<runs> or CANDIDATE"
         if [[ "$ch" == MECH.* ]]; then local sx; sx="$(awk -F'\t' -v m="$ch" '$1==m{print $9}' "$REF/mechanisms/MECHANISMS.tsv")"; [ "$(grep '^V2-SEARCH-REGEX ' "$(apath "$sf")" | tail -1 | cut -d' ' -f2-)" = "$sx" ] || echo "$ch NO_SITE must search the mechanism's own symptom_regex [$sx]"; fi;;
       RAN:*) local r rr=""; for r in $(tr ';' ' ' <<< "${rs#RAN:}"); do [ "$(V "$r")" = HOLDS ] || echo "$ch RAN run $r is not HOLDS"; rr="$rr;$(rk "$r" calls)"; done
         if grep -qx -F "$ch" "$TMP/rreq"; then [ -n "$(printf '%s\n' "$st" | splitl)" ] || echo "$ch a required method's RAN row names the sites it covers"
           printf '%s\n' "$st" | splitl | while IFS= read -r x; do { cite_line "$x" >/dev/null && ! is_comment "$x"; } || { echo "$ch site $x is not code"; continue; }
-            tr ';' '\n' <<< "$rr" | grep -qx "$(fname "$(func_of "$C" "${x%:*}" "${x##*:}")")" || echo "$ch site $x: no RAN run calls its function"; done; fi;;
+            tr ';' '\n' <<< "$rr" | gq -x "$(fname "$(func_of "$C" "${x%:*}" "${x##*:}")")" || echo "$ch site $x: no RAN run calls its function"; done; fi;;
       SKIPPED) esc METHOD_SKIP "$ch" || echo "$ch SKIPPED needs the owner escape METHOD_SKIP $ch (printed in the report)";; esac
     [ "$rs" = CANDIDATE ] || { [ -n "$pn" ] && [ "$pn" != - ]; } || echo "$ch clean result needs premise_negated"; done > "$TMP/bs"
   grep -q . "$TMP/bs" && fail "backstop: $(head -4 "$TMP/bs" | tr '\n' ';')"; :; }
@@ -923,7 +926,7 @@ g_C07(){ if [ "$(kv COMMIT_WALK)" != YES ]; then ok "commit walk OFF (runs only 
   local f=commitwalk/rows.tsv; hdr $f $'repo\tcommit\tgoal\tapplies\tlocal_site\twhy_not\thyp_id' || return
   gap "COMMIT WALK: commits in the denominator not walked" <(clean "$RD/$f" | awk -F'\t' 'NR>1{print $1"\t"$2}') <(tail -n +2 "$d")
   enum $f applies 'YES|NO|UNSURE'; filled $f goal
-  clean "$RD/$f" | awk -F'\t' 'NR>1 && $4=="NO" && ($6==""||$6=="-"){print $2}' | head -3 | grep -q . && fail "walk NO rows need why_not"
+  clean "$RD/$f" | awk -F'\t' 'NR>1 && $4=="NO" && ($6==""||$6=="-"){print $2}' | gq . && fail "walk NO rows need why_not"
   cites "walk local_site" < <(clean "$RD/$f" | awk -F'\t' 'NR>1 && $4!="NO"{print $5}')
   clean "$RD/$f" | awk -F'\t' 'NR>1 && $4!="NO"{print $2}' > "$TMP/wy"; gap "walk YES/UNSURE not dispatched" <(in_dispatch COMMITWALK) "$TMP/wy"; :; }
 
@@ -939,12 +942,12 @@ g_C08(){ need council/s2-rows.tsv council/s2-seat-A.md council/s2-seat-B.md coun
   clean "$RD/$f" | tail -n +2 | while IFS=$'\t' read -r id ad ac pl st dr; do
     case "$ac" in CARRY|NEW) [ -n "$(dispatch_all | awk -F'\t' -v r="$dr" '$1==r')" ] || echo "$id dispatch_ref $dr not dispatched"; [ -n "$pl" ] && [ "$pl" != - ] || echo "$id empty plan";;
       KILL_RAN:*) [ "$(V "${ac#KILL_RAN:}")" = HOLDS ] || echo "$id KILL_RAN run is not HOLDS (a kill needs a run)";;
-      MERGE:*) col $f s2_id | grep -qx "${ac#MERGE:}" || echo "$id MERGE target unknown";; esac; done > "$TMP/s2"
+      MERGE:*) col $f s2_id | gq -x "${ac#MERGE:}" || echo "$id MERGE target unknown";; esac; done > "$TMP/s2"
   grep -q . "$TMP/s2" && fail "stage2: $(head -4 "$TMP/s2" | tr '\n' ';')"
   # beat the auditor: with any prior audit, the highest-rank flow gets one dedicated "what did the last audit miss here" pass
   if [ "$(kv PRIOR_AUDIT_COMMIT)" != NONE ] || clean "$RD/prior-art.tsv" | awk -F'\t' 'NR>1 && $2!="BUGFILE"{f=1} END{exit !f}'; then
     if need council/beat-the-auditor.md; then local top; top="$(clean "$RD/$M/flows.tsv" | awk -F'\t' 'NR>1{print $8"\t"$1}' | sort -k1,1nr | awk -F'\t' 'NR==1{m=$1} $1==m{print $2}')"
-      printf '%s\n' $top | while IFS= read -r t; do has_tok "$t" "$RD/council/beat-the-auditor.md" && echo ok; done | grep -q ok || fail "beat-the-auditor.md does not name a top-rank flow ($(echo $top))"
+      printf '%s\n' $top | while IFS= read -r t; do has_tok "$t" "$RD/council/beat-the-auditor.md" && echo ok; done | gq ok || fail "beat-the-auditor.md does not name a top-rank flow ($(echo $top))"
       grep -q -E '^(MISSED|COMPLETE): .{8,}' "$RD/council/beat-the-auditor.md" || fail "beat-the-auditor.md needs MISSED: <mechanism> lines (each also an s2 NEW row) or COMPLETE: <why the last audit is complete on this flow>"
       grep -o -E '^MISSED: .*' "$RD/council/beat-the-auditor.md" | grep -o -E 'S2-[A-Za-z0-9_-]+' | sort -u > "$TMP/bm"; grep -q '^MISSED:' "$RD/council/beat-the-auditor.md" && { [ -s "$TMP/bm" ] || fail "beat-the-auditor MISSED lines must name their s2 row (S2-<id>)"; gap "beat-the-auditor MISSED rows not in s2-rows.tsv" <(col council/s2-rows.tsv s2_id) "$TMP/bm"; }; fi; fi
   # blindspot pass with all the data: every MAIN invariant walked, every new hole a gap dispatched in dispatch-C08.tsv
@@ -970,12 +973,12 @@ g_C09(){ need deviation.tsv combos.tsv || return
   body "$RD/combos.tsv" | cut -f1,2 | while IFS=$'\t' read -r cid sm; do r="$(dispatch_all | awk -F'\t' -v c="$cid" '$1==c && $2=="COMBO"{print $4}')"; [ -n "$r" ] || continue
       [[ "$(rk "$r" lane)" =~ ^(TEST|FUZZ)$ ]] || continue
       for se in $(tr ';' ' ' <<< "$sm"); do sf="$(clean "$RD/$M/seams.tsv" | awk -F'\t' -v s="$se" '$1==s{print $4}')"; fn="$(fname "$(func_of "$C" "${sf%:*}" "${sf##*:}")")"
-        tr ';' '\n' <<< "$(rk "$r" calls)" | grep -qx "$fn" || echo "$cid run $r never drives seam $se (calls= lacks $fn)"; done; done > "$TMP/cd"
+        tr ';' '\n' <<< "$(rk "$r" calls)" | gq -x "$fn" || echo "$cid run $r never drives seam $se (calls= lacks $fn)"; done; done > "$TMP/cd"
   [ -s "$TMP/cd" ] && fail "combo: $(head -3 "$TMP/cd" | tr '\n' ';')"
   # atomic units: every ordered pair of part types with the failure in each position, executed (one table-driven run may do all cells)
   if need units.tsv && hdr units.tsv $'unit\tpart_types\trun_id'; then uniq_col units.tsv unit
     if [ "$(body "$RD/units.tsv" | cut -f1)" = NONE ]; then [[ "$(body "$RD/units.tsv" | cut -f2)" =~ ^.{8,}$ ]] || fail "units.tsv NONE needs a reason (8+ chars): no op ever shares a transaction, batch or call chain with another"
-    else body "$RD/units.tsv" | cut -f1 | grep -qx NONE && fail "units.tsv: NONE only as the single row"
+    else body "$RD/units.tsv" | cut -f1 | gq -x NONE && fail "units.tsv: NONE only as the single row"
       gap "unit part types that are no ENTRY key" <(body "$RD/sets/ENTRY.tsv" | cut -f1) <(col units.tsv part_types | splitl)
       gap "atomic units not dispatched as their own COMBO row (row_id = unit)" <(in_dispatch COMBO) <(col units.tsv unit)
       clean "$RD/units.tsv" | tail -n +2 | while IFS=$'\t' read -r u pt r; do local k n; k="$(printf '%s\n' "$pt" | splitl | wc -l)"; n="$(grep -o -E 'V2-EXCURSION unit_cells=[0-9]+' "$RD/runs/$r.main.log" 2>/dev/null | head -1 | sed 's/.*=//')"
@@ -989,7 +992,7 @@ g_C10(){ need chains/nodes.tsv chains/paths.tsv chains/paths-dispo.tsv escalatio
   gap "CHAINS: candidates (incl. killed) missing as graph nodes" <(col $f node_id) "$TMP/nodes"
   { col $f pre_vars; col $f eff_vars; } | splitl | sort -u | while IFS= read -r v; do G grep -q -w -F -e "$v" "$C" -- "${SP[@]}" 2>/dev/null || echo "$v"; done > "$TMP/vv"
   [ -s "$TMP/vv" ] && fail "chain state vars not in the code: $(head -4 "$TMP/vv" | tr '\n' ' ')"
-  col $f terminal | grep -qx Y || fail "no terminal node (no victim value is ever reached?)"
+  col $f terminal | gq -x Y || fail "no terminal node (no victim value is ever reached?)"
   cp "$RD/chains/paths.tsv" "$TMP/p.keep"; derive_paths; cmp -s "$RD/chains/paths.tsv" "$TMP/p.keep" || { cp "$TMP/p.keep" "$RD/chains/paths.tsv"; fail "chains/paths.tsv is not the computed backward search (K=$(kv CHAIN_K)); run derive"; }
   echo "chain graph: nodes=$(body "$RD/$f" | wc -l) paths=$(body "$RD/chains/paths.tsv" | wc -l) K=$(kv CHAIN_K)"
   hdr chains/paths-dispo.tsv $'path_id\tdisposition'; enum chains/paths-dispo.tsv disposition 'RUN|BROKEN:[^:]+>[^:]+:.{8,}'
@@ -1007,12 +1010,12 @@ g_C10(){ need chains/nodes.tsv chains/paths.tsv chains/paths-dispo.tsv escalatio
     gap "seam escalation terminal_flow unknown" <(col $M/flows.tsv flow_id) <(col seam-escalation.tsv terminal_flow)
     clean "$RD/seam-escalation.tsv" | tail -n +2 | while IFS=$'\t' read -r sid tr tf wo es; do local st; st="$(clean "$RD/$M/seams.tsv" | awk -F'\t' -v s="$sid" '$1==s{print $5}')"
       printf '%s\n' "$tr" | splitl > "$TMP/tr"; [ "$(head -1 "$TMP/tr")" = "$st" ] || echo "$sid trace must start at the seam's receiving line $st"
-      clean "$RD/$M/flows.tsv" | awk -F'\t' -v f="$tf" '$1==f{print $3}' | splitl | grep -qx -F "$(tail -1 "$TMP/tr")" || echo "$sid trace must end at a sink of $tf"
+      clean "$RD/$M/flows.tsv" | awk -F'\t' -v f="$tf" '$1==f{print $3}' | splitl | gq -x -F "$(tail -1 "$TMP/tr")" || echo "$sid trace must end at a sink of $tf"
       while IFS= read -r x; do { cite_line "$x" >/dev/null && ! is_comment "$x"; } || echo "$sid trace line $x is not code"; done < "$TMP/tr"
       awk -F'\t' -v s="$sid" '$1==s{print $2}' "$TMP/scand" | splitl > "$TMP/sck"; printf '%s\n' "$es" | splitl > "$TMP/esc"
       [ "$wo" = NONE ] || [ -s "$TMP/esc" ] || echo "$sid worst $wo: name the escalated candidates (each gets a SEAM run)"
       while IFS= read -r x; do grep -qx -F "$x" "$TMP/sck" || echo "$sid escalated $x is not a candidate of this seam"
-        in_dispatch SEAM | grep -qx -F "$sid:$x" || echo "$sid escalated $x has no SEAM dispatch row (row_id $sid:$x)"; done < "$TMP/esc"; done > "$TMP/se"
+        in_dispatch SEAM | gq -x -F "$sid:$x" || echo "$sid escalated $x has no SEAM dispatch row (row_id $sid:$x)"; done < "$TMP/esc"; done > "$TMP/se"
     [ -s "$TMP/se" ] && fail "seam escalation: $(head -4 "$TMP/se" | tr '\n' ';')"; fi; :; }
 
 g_C11(){ need ledger.tsv || return; runs_gate
@@ -1049,7 +1052,7 @@ g_C12(){ need ledger.tsv || return; do_verdicts
     local k; for k in $PK; do [ -n "$(p $k)" ] || fail "$id packet missing $k"; done
     [ "$(p repro_run)" = "$rr" ] || fail "$id repro_run != ledger run_ref"
     p call_chain | splitl > "$TMP/cc"; cites "$id REACHED call_chain" < "$TMP/cc"
-    body "$RD/sets/ENTRY.tsv" | cut -f1 | grep -qxF "$(head -1 "$TMP/cc")" || fail "$id REACHED: call_chain must start at an ENTRY point"
+    body "$RD/sets/ENTRY.tsv" | cut -f1 | gq -xF "$(head -1 "$TMP/cc")" || fail "$id REACHED: call_chain must start at an ENTRY point"
     [ "$(tail -1 "$TMP/cc")" = "$st" ] || fail "$id REACHED: call_chain must end at the ledger site"
     { cat "$TMP/cc"; p cited_lines | splitl; } | while IFS= read -r x; do is_comment "$x" && echo "$x"; done > "$TMP/cm"; [ -s "$TMP/cm" ] && fail "$id CODE-NOT-COMMENT: cites comment lines: $(head -2 "$TMP/cm" | tr '\n' ' ')"
     [ "$(outcome "$RD/runs/$rr.twin.log" "$(rk "$rr" test_name)")" = PASS ] && [ -n "$(loghead "$RD/runs/$rr.twin.log" V2-DIRTY | tr -d ' ')" ] || fail "$id GUARD-TESTED: twin run (guard restored) must exist and PASS"
@@ -1062,7 +1065,7 @@ g_C12(){ need ledger.tsv || return; do_verdicts
     [[ "$(q damage)" =~ ^(DRAIN|MINT|FREEZE|HALT|DOS|DUST|NONE)$ ]] || fail "$id damage enum"
     [[ "$(q severity)" =~ ^(CRITICAL|HIGH|MEDIUM|LOW|INFO)(-UNPROVEN)?$ ]] || fail "$id severity enum"
     [[ "$(q likelihood)" =~ ^(OPEN|RACE|ROLE_GATED:.+|NEEDS_STATE:.+)$ ]] || fail "$id likelihood enum"
-    q worst_ladder | splitl | grep -qx "$(q damage)" || fail "$id worst_ladder must list the tiers tried, incl. the chosen damage"
+    q worst_ladder | splitl | gq -x "$(q damage)" || fail "$id worst_ladder must list the tiers tried, incl. the chosen damage"
     [[ "$(q adversary)" =~ ^(SURVIVES|BROKEN:.{8,})$ ]] || fail "$id adversary must be SURVIVES|BROKEN:<reason> (NOT_RUN = not finished)"
     [[ "$(q adversary)" =~ ^BROKEN ]] && fail "$id adversary BROKE it: back to UNDECIDED or new repro"
     [ "$(kv COUNCIL_AGENTS)" = NO ] && [ "$(q adversary_mode)" != SOLO ] && fail "$id adversary_mode must be SOLO when no agents"
@@ -1089,10 +1092,10 @@ g_C12(){ need ledger.tsv || return; do_verdicts
     grep -E '^\| *[0-9]+[a-z]? *\|' "$bf" | grep -i -w proven | grep -v -i -E 'unproven|not proven' | awk -F'|' '{gsub(/ /,"",$2); print $2}' |
       while IFS= read -r r; do printf '%s\t%s\n' "$(printf %s "$(kv RUN_ID)$r" | sha256sum | cut -c1-12)" "$r"; done | sort | head -3 | cut -f2 > "$TMP/cal"
     gap "CALIBRATION rows picked by the gate missing" <(col adj/CALIBRATION.tsv bug_row) "$TMP/cal"
-    clean "$RD/adj/CALIBRATION.tsv" | awk -F'\t' 'NR>1 && $2!="SURVIVES"{print $1}' | head -3 | grep -q . && fail "adjudication KILLED a known-real bug: gate is miscalibrated, stop"; }; fi; :; }
+    clean "$RD/adj/CALIBRATION.tsv" | awk -F'\t' 'NR>1 && $2!="SURVIVES"{print $1}' | gq . && fail "adjudication KILLED a known-real bug: gate is miscalibrated, stop"; }; fi; :; }
 
 g_C13(){ need ledger.tsv || return; do_verdicts
-  clean "$RD/ledger.tsv" | awk -F'\t' 'NR>1 && $8!~/^(HOLDS|VIOLATED|UNDECIDED|KILLED|NO_DAMAGE|MERGED)$/{print $1}' | head -3 | grep -q . && fail "ledger rows without a final status"
+  clean "$RD/ledger.tsv" | awk -F'\t' 'NR>1 && $8!~/^(HOLDS|VIOLATED|UNDECIDED|KILLED|NO_DAMAGE|MERGED)$/{print $1}' | gq . && fail "ledger rows without a final status"
   local bf; bf="$(kv BUG_FILE)"; if [ "$MODE" = INTERNAL ] && [ "$bf" != NONE ]; then
     clean "$RD/ledger.tsv" | awk -F'\t' 'NR>1 && ($8=="VIOLATED"||$8=="UNDECIDED"){print $1}' | while IFS= read -r i; do has_tok "$(kv RUN_ID)/$i" "$bf" || echo "$i"; done > "$TMP/nb"
     [ -s "$TMP/nb" ] && fail "VIOLATED/UNDECIDED rows not in BUG_FILE as $(kv RUN_ID)/<id>: $(head -4 "$TMP/nb" | tr '\n' ' ')"; fi
@@ -1102,7 +1105,7 @@ g_C13(){ need ledger.tsv || return; do_verdicts
     clean "$RD/feedback.tsv" | tail -n +2 | while IFS=$'\t' read -r id og sh sw; do local src st k; src="$(clean "$RD/ledger.tsv" | awk -F'\t' -v i="$id" '$1==i{print $2}')"; st="$(clean "$RD/ledger.tsv" | awk -F'\t' -v i="$id" '$1==i{print $4}')"
       k="$(dispatch_all | awk -F'\t' -v r="$src" '$1==r{print $2; exit}')"; [ "$og" = "$k" ] || echo "$id origin must be $k (the dispatch kind of $src)"
       case "$sh" in KNOWN) grep -qx -F "$st" "$RD/sweeps/$sw.hits" 2>/dev/null || echo "$id KNOWN: sweep $sw does not flag $st";;
-        NEW) [[ "$sw" =~ ^PROPOSED:(.+)$ ]] && G grep -n -I -E -e "${BASH_REMATCH[1]}" "$C" -- "${st%:*}" 2>/dev/null | sed "s|^$C:||" | cut -d: -f1,2 | grep -qx -F "$st" || echo "$id NEW: sweep must be PROPOSED:<regex> that flags $st (the bug is its own canary)";; esac; done > "$TMP/fb"
+        NEW) [[ "$sw" =~ ^PROPOSED:(.+)$ ]] && G grep -n -I -E -e "${BASH_REMATCH[1]}" "$C" -- "${st%:*}" 2>/dev/null | sed "s|^$C:||" | cut -d: -f1,2 | gq -x -F "$st" || echo "$id NEW: sweep must be PROPOSED:<regex> that flags $st (the bug is its own canary)";; esac; done > "$TMP/fb"
     [ -s "$TMP/fb" ] && fail "feedback: $(head -3 "$TMP/fb" | tr '\n' ';')"; fi
   do_report; [ -s "$RD/coverage.md" ] || fail "coverage.md not written"; :; }
 
